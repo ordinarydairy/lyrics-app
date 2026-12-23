@@ -1,0 +1,14 @@
+{
+  "northStar": "Bilingual song sheet",
+  "motion": {
+    "fast": "140ms",
+    "base": "240ms",
+    "easeOut": "cubic-bezier(.22, 1, .36, 1)"
+  },
+  "breakpoints": {
+    "phone": "430px"
+  },
+  "shadows": {
+    "phoneStage": "0 18px 40px rgba(10,10,11,.12)"
+  }
+}

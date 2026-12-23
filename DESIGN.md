@@ -1,0 +1,188 @@
+---
+name: Handline
+description: iPhone lyrics reader that shows only human-made translations
+colors:
+  surface: "#fafafa"
+  surface-raised: "#ffffff"
+  surface-chip: "#ebebed"
+  ink: "#1d1d20"
+  ink-strong: "#0a0a0b"
+  ink-muted: "#66666e"
+  action: "#111113"
+  on-action: "#ffffff"
+  accent: "#2f5f4a"
+  accent-soft: "#e7f0eb"
+  accent-ink: "#1d3d30"
+typography:
+  display:
+    fontFamily: "Geist, ui-sans-serif, -apple-system, sans-serif"
+    fontSize: "32px"
+    fontWeight: 400
+    lineHeight: 1.15
+    letterSpacing: "-0.03em"
+  headline:
+    fontFamily: "Geist, ui-sans-serif, -apple-system, sans-serif"
+    fontSize: "28px"
+    fontWeight: 400
+    lineHeight: 1.15
+    letterSpacing: "-0.03em"
+  title:
+    fontFamily: "Geist, ui-sans-serif, -apple-system, sans-serif"
+    fontSize: "22px"
+    fontWeight: 400
+    lineHeight: 1.3
+    letterSpacing: "-0.02em"
+  body:
+    fontFamily: "Geist, ui-sans-serif, -apple-system, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.45
+  label:
+    fontFamily: "Geist Mono, ui-monospace, Menlo, monospace"
+    fontSize: "12.5px"
+    fontWeight: 400
+    lineHeight: 1
+rounded:
+  sm: "5px"
+  md: "8px"
+  lg: "14px"
+  xl: "24px"
+  pill: "999px"
+spacing:
+  sm: "8px"
+  md: "16px"
+  lg: "24px"
+components:
+  button-primary:
+    backgroundColor: "{colors.action}"
+    textColor: "{colors.on-action}"
+    rounded: "{rounded.pill}"
+    height: "46px"
+    padding: "0 22px"
+  button-soft:
+    backgroundColor: "{colors.surface-chip}"
+    textColor: "{colors.ink-strong}"
+    rounded: "{rounded.pill}"
+    height: "46px"
+  tag:
+    backgroundColor: "#efeff1"
+    textColor: "#4b4b52"
+    rounded: "{rounded.sm}"
+    height: "22px"
+---
+
+# Design System: Handline
+
+## Overview
+
+**Creative North Star: "Bilingual song sheet"**
+
+Handline is an iPhone lyrics reader. The original line and a human translation sit as a pair. The surface stays light and quiet so the lyric column can carry the screen. Okkernoot supplies the control language: pill buttons, small tags, skeleton loading, and a restrained accent.
+
+**Key Characteristics:**
+- Light gray field, white raised surfaces, near-black actions
+- Geist for interface and lyrics; Geist Mono only for the play clock
+- One green accent for the current translation and selected language
+- Phone-first tab bar; desktop shows the same phone frame centered
+
+## Colors
+
+The palette is Okkernoot light neutrals plus one leaf-green accent used only for current translation and selection. The lyrics screen uses a subtle vertical gradient drawn from the current album cover, and the player bar takes a stronger tint from that same cover, with contrast kept readable.
+
+### Primary
+- **Leaf ink** (#2f5f4a): current translation, selected language wash companion
+- **Leaf wash** (#e7f0eb): selected choice background
+- **Leaf text** (#1d3d30): selected choice and current translation text
+
+### Neutral
+- **Paper** (#fafafa): app ground
+- **Raised** (#ffffff): tab bar and choice rows
+- **Chip** (#ebebed): secondary buttons and search field
+- **Ink** (#1d1d20): body text
+- **Strong ink** (#0a0a0b): titles and current original line
+- **Muted ink** (#66666e): translations at rest, metadata
+- **Action** (#111113): primary buttons
+
+### Named Rules
+**The One Accent Rule.** Green appears on the current translation, a selected language, and the human-translation status dot. It does not paint navigation or whole screens.
+
+## Typography
+
+**Display Font:** Geist
+**Body Font:** Geist
+**Label/Mono Font:** Geist Mono
+
+**Character:** Thin titles, readable lyric pairs, no decorative display face.
+
+### Hierarchy
+- **Display** (400, 32px, 1.15): onboarding headlines
+- **Headline** (400, 28px, 1.15): screen titles
+- **Title** (400, 22px, 1.3): original lyric lines
+- **Body** (400, 15px, 1.45): translations and settings
+- **Label** (400, 12.5px, 1): play clock
+
+## Layout
+
+The app is a 390-wide phone column. On wider screens that column sits centered on a gray stage. Lyrics scroll in the middle, under a floating glass player that follows Spotify. Breakpoint: at 430px and below the phone frame fills the viewport.
+
+## Elevation & Depth
+
+The phone frame uses one soft shadow on the desktop stage: `0 18px 40px rgba(10,10,11,.12)`. The floating player uses a second shadow, `0 10px 28px rgb(10 10 11 / 0.12)`, plus blur so lyrics can pass underneath.
+
+## Shapes
+
+Buttons and search fields are pills. Tags are 5px rounded rectangles. The desktop phone frame uses 36px corners. The player cover is a 16px rounded square. No divider lines between lyric pairs.
+
+## Components
+
+### Buttons
+- **Shape:** pill, 46px tall
+- **Primary:** black fill, white label
+- **Soft:** chip fill
+- **Hover / Focus:** slight opacity drop; 1px ink focus ring
+
+### Tags
+- **Style:** gray chip, 22px tall, optional status dot
+- **State:** settings sit at the top left. Hide translation, edit translation, and the three-dot menu sit at the top right.
+
+### Navigation
+- The lyrics screen is the only surface
+- A settings button in the top left opens language, font, lyric alignment, appearance, a saved-translations page, and Gemini matching
+- When a song with saved lyrics plays, the player uses those saved lyrics automatically
+- The saved-translations page lists saved songs. Opening one shows the original and the saved translation, lets the listener edit the original lyrics and the translation, set a language tag and an optional translator credit, optionally upload a TTML file, and switch between overlapping and side-by-side views. The listener can select some or all saved translations and save them as JSON or as `.lrc` and `.tr.lrc` file pairs, upload translations from an icon at the top of that page, including a zip of one or more songs, and delete saved translations. JSON export keeps the original lyrics and timestamps. LRC uploads skip metadata tags and match lines by timestamp, leaving a line blank when the translation has no matching time
+- A three-dot menu in the top right opens lyric source, saved lyrics for the current song, a timing offset, and share
+- Each source row shows line timing, word timing, or that the source has no lyrics for this song
+
+### Lyric pair
+- Original line at 22px
+- Human translation underneath at 15px
+- Current pair darkens the original and tints the translation leaf-green
+- Upcoming and past lines share a lighter ink than the current line, and lines farther from the current line fade gradually
+- When a song has word timing, upcoming words stay lighter, and sung words plus the word being sung share the same dark ink
+- Each timed word eases into place once as it is sung, then stays still
+- A line that is too long wraps onto the next row
+- Edit translation opens line-by-line fields, or a paste field that matches a full translation to the lyric lines
+- Saved translations open on their own page, with editable original lyrics, translation, language, translator credit, optional TTML upload, overlapping or side-by-side views, selection, file save, upload, and delete
+- Album art comes from Spotify
+- The lyric source choice is remembered for each song
+
+## Do's and Don'ts
+
+### Do:
+- **Do** show a human translation only when a lyric library provided one, or when the listener added one.
+- **Do** keep a floating glass player at the bottom, with cover, title, artist, previous, play, and next.
+- **Do** wash the lyrics screen with a subtle gradient from the current album cover.
+- **Do** tint the player from the current album cover.
+- **Do** keep the current lyric line darker than the past and upcoming lines.
+- **Do** fade lines gradually as they move farther from the current line.
+- **Do** light each word only when the song has word timing.
+- **Do** ease each timed word into place once as it is sung.
+- **Do** keep language, type, and appearance in Settings, and keep lyric source, timing offset, and share in the three-dot menu.
+- **Do** follow the sung line unless the listener scrolls to another part of the song.
+- **Do** keep the background visualizer visible, tint it from the album cover, fade it behind the lyric column, and drive it from the song playing in Spotify.
+- **Do** pause lyric auto-scroll while the translation editor is open.
+
+### Don't:
+- **Don't** machine-translate a missing line.
+- **Don't** use a fake wall clock in the app chrome.
+- **Don't** box each lyric line as a card.

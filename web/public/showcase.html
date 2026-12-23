@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Handline showcase</title>
+  <link rel="stylesheet" href="/app.css">
+  <style>
+    body { background: #f4f4f5; }
+    .show {
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      padding: 32px 16px 48px;
+    }
+    .caption {
+      width: min(390px, 100%);
+      margin: 0 auto 16px;
+      color: #1d1d20;
+    }
+    .caption h1 { margin: 0; font: 400 28px/1.15 Geist, sans-serif; letter-spacing: -.03em; }
+    .caption p { margin: 8px 0 0; color: #66666e; }
+    iframe.phone-frame {
+      width: min(390px, 100%);
+      height: min(844px, calc(100dvh - 140px));
+      border: 0;
+      border-radius: 36px;
+      background: #fafafa;
+      box-shadow: 0 18px 40px rgba(10,10,11,.12);
+    }
+    .controls { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+    @media (prefers-reduced-motion: reduce) {
+      iframe.phone-frame { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="show">
+    <div>
+      <div class="caption">
+        <h1 id="beat">Original line, human translation</h1>
+        <p id="beat-copy">Handline keeps the sung line and a translation a person wrote.</p>
+      </div>
+      <iframe class="phone-frame" id="app" title="Handline" src="/"></iframe>
+      <div class="controls">
+        <button class="btn btn-soft" type="button" id="prev">Previous</button>
+        <button class="btn btn-main" type="button" id="next">Next</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    const beats = [
+      { title: "Original line, human translation", copy: "Handline keeps the sung line and a translation a person wrote.", hash: "" },
+      { title: "Search lyric libraries", copy: "NetEase, QQ Music, Kugou, and LRCLIB, the same public sources Lyrimuse uses.", hash: "search" },
+      { title: "No machine translation", copy: "If no person translated the song, the original stays.", hash: "settings" },
+    ];
+    let i = 0;
+    const frame = document.getElementById("app");
+    function paint() {
+      document.getElementById("beat").textContent = beats[i].title;
+      document.getElementById("beat-copy").textContent = beats[i].copy;
+    }
+    document.getElementById("next").onclick = () => { i = (i + 1) % beats.length; paint(); };
+    document.getElementById("prev").onclick = () => { i = (i - 1 + beats.length) % beats.length; paint(); };
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") document.getElementById("next").click();
+      if (e.key === "ArrowLeft") document.getElementById("prev").click();
+    });
+    paint();
+  </script>
+</body>
+</html>

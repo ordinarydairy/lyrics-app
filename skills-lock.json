@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "skills": {
+    "afk": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/afk/SKILL.md",
+      "computedHash": "335bbf9402a18de9836f952aa3ae397e60143263bab2ea7aca7d1d84dfee320e"
+    },
+    "better-accessibility": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/better-accessibility/SKILL.md",
+      "computedHash": "c73140693deaad69276156bb20f125b3e119bb3efbb06f5a851c7d49b88ccb98"
+    },
+    "better-colors": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/better-colors/SKILL.md",
+      "computedHash": "09440b5b4faa3ea341b9ffcdc44aac537efb48d319a7eecc468c8bcb72750d51"
+    },
+    "better-interface": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/better-interface/SKILL.md",
+      "computedHash": "af3cc7a2046f3b196254e6cda14121d530a02699a964549cf4e52e4b06f03e8d"
+    },
+    "better-layout": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/better-layout/SKILL.md",
+      "computedHash": "4fc6e70f3793aff6b0cf5503a9f73a200cca1a4ef69a399a5a6be3c5415ea557"
+    },
+    "better-motion": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/better-motion/SKILL.md",
+      "computedHash": "08a9025565a5000b23649c033fd57731bcbe2e3a4dcf6e130371fe6879af1c26"
+    },
+    "better-typography": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/better-typography/SKILL.md",
+      "computedHash": "f171f4ca61e2aea65bcdaa16fd9a5810ed3f9a594925f4673639b85dcc81673e"
+    },
+    "better-ui": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/better-ui/SKILL.md",
+      "computedHash": "c706733b4bab0cec31c8d5910613d8db4dd613e8f8a0b96731b00e2b9ce2b3b6"
+    },
+    "better-writing": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/better-writing/SKILL.md",
+      "computedHash": "c872bd13770c35f8102c54800a279e747c12c9247c9acce6fee9dcf8fe1b9a84"
+    },
+    "break": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/break/SKILL.md",
+      "computedHash": "6df368ff76e9e73f35b7750a182143e1386abd9e0b2575ce46fece002113c7c9"
+    },
+    "build-design": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/build-design/SKILL.md",
+      "computedHash": "7734a0f22f641ad6e595a82b1776b9771aca909dab9e6311cc1f3b0a8fda3cfe"
+    },
+    "explain-interface": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/explain-interface/SKILL.md",
+      "computedHash": "43155bf7725ab00cc06bf0566f9d5676683bfaef8af3237e1be030bbdac12853"
+    },
+    "interface-review": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/interface-review/SKILL.md",
+      "computedHash": "201b1c3249f8dc0617bfc7ccc711c0d8c6d6ff9a7faa5b16d4d5f1cac1135142"
+    },
+    "state-machine": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/state-machine/SKILL.md",
+      "computedHash": "fdcc4be4ee54c24d3b7aa90d4f2fa02093d3392757556dc142bf868560a08bec"
+    },
+    "upskill": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/upskill/SKILL.md",
+      "computedHash": "b31c8786ef21a5ab4bdc56bd651d5de4266fc2afe9831c3ea07858809cfdfc68"
+    },
+    "variant": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/variant/SKILL.md",
+      "computedHash": "66deae68daebfdb2582f3157e4d325a40ccfa479762fd47760bc8d23de0dc6c7"
+    },
+    "viewport-audit": {
+      "source": "jakubkrehel/skills",
+      "sourceType": "github",
+      "skillPath": "skills/viewport-audit/SKILL.md",
+      "computedHash": "c5be026aac9b4a3ba7db3630e557cd8580358ed3c033948dcb94b8fe1c67dc0c"
+    }
+  }
+}
