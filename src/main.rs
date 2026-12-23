@@ -1,6 +1,7 @@
 mod align;
 mod catalog;
 mod lrc;
+mod lyric_match;
 mod qrc;
 mod sample;
 mod sources;
@@ -42,6 +43,7 @@ struct LyricsQuery {
     album_id: Option<String>,
     artist_id: Option<String>,
     duration: Option<f64>,
+    lang: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -189,7 +191,14 @@ async fn lyrics(
     let preferred = q.source.as_deref().filter(|source| *source != "auto" && !source.is_empty());
     let mut payload = state
         .client
-        .resolve_title_artist_from(&title, &artist, q.duration, preferred)
+        .resolve_title_artist_from(
+            &title,
+            &artist,
+            q.album.as_deref().unwrap_or(""),
+            q.duration,
+            preferred,
+            q.lang.as_deref(),
+        )
         .await?;
     state.client.fill_catalog_ids(&mut payload).await;
     attach_media(&state.client, &mut payload).await;
@@ -234,7 +243,12 @@ async fn lyric_sources(
 ) -> Json<Vec<sources::SourceTiming>> {
     let title = q.title.unwrap_or_default();
     let artist = q.artist.unwrap_or_default();
-    Json(state.client.source_timings(&title, &artist, q.duration).await)
+    Json(
+        state
+            .client
+            .source_timings(&title, &artist, q.album.as_deref().unwrap_or(""), q.duration)
+            .await,
+    )
 }
 
 async fn align_lyrics(JsonBody(body): JsonBody<align::AlignRequest>) -> Result<Json<align::AlignResponse>, AppError> {

@@ -29,6 +29,8 @@ export type Song = {
   sample: boolean;
   album_id?: string | null;
   artist_id?: string | null;
+  /** The saved translation these lyrics come from, when there is one */
+  saved_key?: string | null;
 };
 
 export type TrackHit = {

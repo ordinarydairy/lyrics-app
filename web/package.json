@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "test:saved": "esbuild scripts/test-saved.mjs --bundle --platform=node --format=esm --log-level=error --outfile=node_modules/.cache/test-saved.mjs && node node_modules/.cache/test-saved.mjs",
     "test:gringoire": "esbuild scripts/test-gringoire.mjs --bundle --platform=node --format=esm --log-level=error --outfile=node_modules/.cache/test-gringoire.mjs && node node_modules/.cache/test-gringoire.mjs"
   },
   "dependencies": {

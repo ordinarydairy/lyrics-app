@@ -3,6 +3,7 @@ import {
   listSavedTranslations,
   readSavedTranslationByKey,
   translationKey,
+  savedWords,
   writeSavedTranslationByKey,
 } from "../translate";
 import { carryCells } from "./align";
@@ -84,6 +85,8 @@ export async function sendToHandline(doc: SongDoc, column: Column) {
   const texts = song.lines.map((line) => line.original);
   const mine = doc.columns[0].lines;
   const same = mine.length === texts.length;
+  const originals = same ? mine : texts;
+  const times = song.lines.map((line) => line.time_ms);
   writeSavedTranslationByKey(key, {
     lines: (same ? column.lines : carryCells(mine, column.lines, texts)).map((line) => line.trim() || null),
     language: column.lang,
@@ -93,7 +96,11 @@ export async function sendToHandline(doc: SongDoc, column: Column) {
     source: doc.source,
     id: doc.source_id,
     track_id: prev?.track_id ?? null,
-    originals: same ? mine : texts,
-    times: song.lines.map((line) => line.time_ms),
+    originals,
+    times,
+    words: savedWords(originals, times, song.lines),
+    duration_secs: song.duration_secs ?? prev?.duration_secs ?? null,
+    album: prev?.album ?? null,
+    cover_url: prev?.cover_url ?? null,
   });
 }

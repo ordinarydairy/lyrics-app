@@ -20,20 +20,29 @@ Handline finds synced lyrics the way Lyrimuse does, then shows only translations
 
 ## Positioning
 
-Lyrics apps often fall back to machine translation when a source has none. Handline refuses that fallback. If no human translation is found, the original lyrics stay, and the app says so.
+Lyrics apps often fall back to machine translation when a source has none. Handline refuses that fallback. If no human translation is found in the chosen language, the original lyrics stay, and the app says so.
 
 ## Operating Context
 
-Used while a song plays in Spotify. On this Mac, Handline connects to the local Spotify app, reads the current track and playhead, and follows that song. The lyrics screen is the whole app. Settings in the top left hold translation language, type, appearance, a saved-translations page, and Gemini matching. The three-dot menu in the top right holds lyric source, saved lyrics for the current song, a timing offset, and share. Playback stays in Spotify. Handline does not stream or download catalog audio.
+Used while a song plays in Spotify. On this Mac, Handline connects to the local Spotify app, reads the current track and playhead, and follows that song. The lyrics screen is the whole app. Settings in the top left hold translation language, type, appearance, a saved-translations page, and Gemini matching. The three-dot menu in the top right holds lyric source, a saved-lyrics menu, and a timing offset. Share sits as an icon by the song name. Playback stays in Spotify. Handline does not stream or download catalog audio.
 
 ## Capabilities and Constraints
 
 - Fetch lyrics from LRCLIB, NetEase Cloud Music, QQ Music, and Kugou, following Lyrimuse's public endpoints.
-- Prefer a candidate that includes a human translation track (`tlyric`, QQ `trans`, and similar).
+- Match a playing song by title, artist, album, and duration before choosing lyrics. A translation or word-timing bonus does not overrule a better identity match.
+- When the playing title is romanized, look up the origin-store title and search the lyric libraries again with that title, the way Lyrimuse does.
+- Look at the best matches from every library, then prefer one with word timing among those that match in title, artist, and duration. Word timing comes before a closer album name or a translation; a human translation in the chosen language decides next.
+- Count a song as word-timed only when the word times cover most of its lines and reach the end. Do not trust word times made for a recording of a different length.
+- When lyrics match no other library while two others agree, treat them as another song filed under the same title.
+- Show a library translation only when it is in the chosen language. If that language is missing, keep the original lyrics and do not show a translation in another language.
 - Use word timing when NetEase YRC, QQ Music QRC, Kugou KRC, or AMLL TTML provides it for that song. Do not invent word times for catalog songs.
+- During an instrumental section, the lyric line is `...`.
 - Never call a machine translation service.
 - Gemini may assign pasted human translation lines to lyric lines. It must not rewrite or invent translation text.
-- A translation the listener adds is saved in the browser and shown in place of the library translation. When that song plays again, the player finds the saved lyrics and uses them automatically. If those lyrics do not load, the three-dot menu can apply a saved song's lyrics to the current track. Settings opens a saved-translations page where the listener can read a saved translation, edit the original lyrics and the translation, set a language tag and an optional translator credit, optionally upload a TTML file, and view the original and translation overlapping or side by side. The listener can select some or all saved translations and save them as JSON or as `.lrc` and `.tr.lrc` file pairs, upload translations from JSON, TTML, LRC pairs, or a zip of one or more songs, and delete saved translations. JSON export keeps the original lyrics and timestamps. LRC uploads skip metadata tags and match lines by timestamp, leaving a line blank when the translation has no matching time.
+- A translation the listener adds is saved in the browser and shown in place of the library translation. When that song plays again, the player finds the saved lyrics and uses them automatically. If those lyrics do not load, the saved-lyrics menu in the three-dot menu can apply a saved song's lyrics to the current track. That menu can search saved songs by title or artist. Settings opens a saved-translations page where the listener can read a saved translation, edit the original lyrics and the translation, set a language tag and an optional translator credit, optionally upload a TTML file, and view the original and translation overlapping or side by side. The listener can search that page by title or artist, press Select to pick some or all saved translations, and save them as JSON or as `.lrc` and `.tr.lrc` file pairs, upload translations from JSON, TTML, LRC pairs, or a zip of one or more songs, and delete saved translations. JSON export keeps the original lyrics and timestamps. LRC uploads skip metadata tags and match lines by timestamp, leaving a line blank when the translation has no matching time.
+- The three-dot menu says when the current song is using saved lyrics.
+- Saved songs can be read and scrolled without Spotify or an internet connection. The listener can play through one with its saved line and word times, and tap a line to move there. The player card is hidden. This moves the lyrics only; there is no audio and nothing is sent to Spotify. A saved song stays open until the listener chooses Follow Spotify.
+- A saved song keeps its line times, word times, length, and cover address. Older saves pick up word times the next time their song loads from a library.
 - Uploaded LRC, TTML, and zip songs are saved even when no lyric library matches the title. Those files keep their own original lyrics and timestamps, and the player uses them when a song with that title and artist plays.
 - The listener can choose Auto, NetEase, QQ Music, Kugou, or LRCLIB as the lyric source. That choice is remembered for each song. The source picker shows whether that source has line timing or word timing for the current song.
 - Lyric timing can be shifted earlier or later for the current song only.

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "./components/ui/button";
 import { AlertDialog } from "./components/ui/dialog";
-import { IconButton } from "./components/ui/icon-button";
 import { SegmentedControl } from "./components/ui/segmented-control";
 import { TextField } from "./components/ui/text-field";
 import {
@@ -21,9 +20,11 @@ import {
   deleteSavedTranslationByKey,
   readSavedTranslationByKey,
   writeSavedTranslationByKey,
+  savedLines,
+  savedWords,
   type SavedTranslationSummary,
 } from "./translate";
-import type { Lang, Song } from "./types";
+import type { Lang, LyricLine, Song } from "./types";
 
 const LANGS: { id: Lang; label: string }[] = [
   { id: "en", label: "English" },
@@ -68,11 +69,22 @@ export function writeSavedView(view: SavedView) {
   localStorage.setItem(VIEW_KEY, view);
 }
 
+/** Saved songs whose title or artist contains the search. An empty search keeps them all. */
+export function searchSaved(items: SavedTranslationSummary[], query: string) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return items;
+  return items.filter(
+    (item) => item.title.toLowerCase().includes(needle) || item.artist.toLowerCase().includes(needle),
+  );
+}
+
 export function SavedTranslationsPage({
   items,
   sourceName,
   langName,
   currentSong,
+  query,
+  onQueryChange,
   onOpen,
   onImported,
   onDeleted,
@@ -81,17 +93,31 @@ export function SavedTranslationsPage({
   sourceName: (source: string) => string;
   langName: (code: string) => string;
   currentSong: Song | null;
+  query: string;
+  onQueryChange: (value: string) => void;
   onOpen: (item: SavedTranslationSummary) => void;
   onImported: () => void;
   onDeleted: (keys: string[]) => void;
 }) {
+  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const selectedSet = new Set(selected);
-  const allSelected = items.length > 0 && items.every((item) => selectedSet.has(item.key));
+  const selectRef = useRef<HTMLButtonElement | null>(null);
+  const visible = searchSaved(items, query);
+  const shownCount = visible.filter((item) => selectedSet.has(item.key)).length;
+  const hiddenCount = selected.length - shownCount;
+  const allShown = visible.length > 0 && shownCount === visible.length;
+
+  // Deleting ends selecting, which removes the Delete button the dialog would return focus to.
+  const wasSelecting = useRef(false);
+  useEffect(() => {
+    if (wasSelecting.current && !selecting) selectRef.current?.focus({ preventScroll: true });
+    wasSelecting.current = selecting;
+  }, [selecting]);
 
   useEffect(() => {
     const keys = new Set(items.map((item) => item.key));
@@ -100,6 +126,18 @@ export function SavedTranslationsPage({
 
   function toggle(key: string) {
     setSelected((prev) => (prev.includes(key) ? prev.filter((row) => row !== key) : [...prev, key]));
+  }
+
+  function toggleSelecting() {
+    setSelecting(!selecting);
+    setSelected([]);
+    setNote(null);
+  }
+
+  /** Acts on the rows in view, so a search narrows it. Rows picked under another search stay picked. */
+  function toggleShown() {
+    const shown = visible.map((item) => item.key);
+    setSelected((prev) => (allShown ? prev.filter((key) => !shown.includes(key)) : [...new Set([...prev, ...shown])]));
   }
 
   async function saveJson() {
@@ -216,6 +254,7 @@ export function SavedTranslationsPage({
     if (!keys.length) return;
     for (const key of keys) deleteSavedTranslationByKey(key);
     setSelected([]);
+    setSelecting(false);
     setConfirmDelete(false);
     onDeleted(keys);
     setNote(keys.length === 1 ? "Deleted 1 translation." : `Deleted ${keys.length} translations.`);
@@ -227,88 +266,131 @@ export function SavedTranslationsPage({
 
   return (
     <div className="saved-page">
-      <div className="saved-toolbar">
-        <h3 className="saved-page-title">Saved translations</h3>
-        <IconButton
-          label="Upload translations"
-          icon={<UploadIcon />}
-          variant="ghost"
-          disabled={busy}
-          onClick={() => fileRef.current?.click()}
+      {items.length > 0 && (
+        <TextField
+          type="search"
+          aria-label="Search saved translations"
+          placeholder="Search by title or artist"
+          clearable
+          value={query}
+          onChange={(event) => onQueryChange(event.target.value)}
+          onClear={() => onQueryChange("")}
+          autoComplete="off"
+          spellCheck={false}
         />
+      )}
+      <div className="saved-toolbar">
+        {selecting ? (
+          <label className="saved-select-all">
+            <input
+              type="checkbox"
+              checked={allShown}
+              disabled={!visible.length}
+              ref={(el) => {
+                if (el) el.indeterminate = shownCount > 0 && !allShown;
+              }}
+              onChange={toggleShown}
+            />
+            <span>{query.trim() ? "Select all results" : "Select all"}</span>
+          </label>
+        ) : (
+          <Button
+            variant="secondary"
+            icon={<UploadIcon />}
+            disabled={busy}
+            onClick={() => fileRef.current?.click()}
+          >
+            Upload
+          </Button>
+        )}
+        {items.length > 0 && (
+          <Button ref={selectRef} variant="ghost" disabled={busy} onClick={toggleSelecting}>
+            {selecting ? "Done" : "Select"}
+          </Button>
+        )}
         <input
           ref={fileRef}
           className="sr-only"
           type="file"
+          tabIndex={-1}
+          aria-label="Upload translations"
           accept=".json,.lrc,.ttml,.xml,.zip,application/json,text/plain,application/xml,text/xml,application/zip,application/x-zip-compressed"
           multiple
           onChange={(event) => void uploadFiles(event.target.files)}
         />
       </div>
-      {!items.length && (
-        <p className="menu-note">No translations saved yet. Edit a translation, or upload a file.</p>
-      )}
-      {items.length > 0 && (
-        <>
-          <label className="saved-select-all">
-            <input
-              type="checkbox"
-              checked={allSelected}
-              onChange={() => setSelected(allSelected ? [] : items.map((item) => item.key))}
-            />
-            <span>Select all</span>
-          </label>
-          <div className="menu-choices">
-            {items.map((item) => (
-              <div key={item.key} className="saved-row">
-                <label className="saved-check">
-                  <input
-                    type="checkbox"
-                    checked={selectedSet.has(item.key)}
-                    onChange={() => toggle(item.key)}
-                  />
-                  <span className="sr-only">{`Select ${item.title}`}</span>
-                </label>
-                <button type="button" className="menu-choice" onClick={() => onOpen(item)}>
-                  <span>{item.title}</span>
-                  <span className="menu-choice-meta">
-                    {[
-                      item.artist,
-                      sourceName(item.source),
-                      `${item.lineCount} ${item.lineCount === 1 ? "line" : "lines"}`,
-                      item.language ? langName(item.language) : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className="saved-actions">
-            <Button variant="secondary" disabled={!selected.length || busy} onClick={() => void saveJson()}>
-              Save JSON
-            </Button>
-            <Button variant="secondary" disabled={!selected.length || busy} onClick={() => void saveLrc()}>
-              Save LRC pairs
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={!selected.length || busy}
-              onClick={() => setConfirmDelete(true)}
-            >
-              Delete translations
-            </Button>
-          </div>
-        </>
-      )}
-      <p className="menu-note">
-        Upload a JSON archive, TTML files, LRC pairs, or a zip of one or more songs. Songs that are not in the lyric libraries are still saved from the uploaded files.
-      </p>
       {note && (
         <p className="menu-note" role="status">
           {note}
         </p>
+      )}
+      {visible.length > 0 ? (
+        <div className="menu-list">
+          {visible.map((item) => {
+            const text = (
+              <>
+                <span className="menu-row-label">{item.title}</span>
+                <span className="menu-row-meta">
+                  {[
+                    item.artist,
+                    sourceName(item.source),
+                    `${item.lineCount} ${item.lineCount === 1 ? "line" : "lines"}`,
+                    item.language ? langName(item.language) : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </>
+            );
+            return selecting ? (
+              <label key={item.key} className="menu-row saved-pick">
+                <input type="checkbox" checked={selectedSet.has(item.key)} onChange={() => toggle(item.key)} />
+                <span className="saved-pick-text">{text}</span>
+              </label>
+            ) : (
+              <button
+                key={item.key}
+                type="button"
+                className="menu-row is-stacked"
+                data-nav={item.key}
+                onClick={() => onOpen(item)}
+              >
+                {text}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="menu-note">
+          {items.length
+            ? "No saved translations match that search."
+            : "No translations saved yet. Edit a translation, or upload a file."}
+        </p>
+      )}
+      {!selecting && (
+        <p className="menu-note">
+          Upload a JSON archive, TTML files, LRC pairs, or a zip of one or more songs. Songs that are not in the lyric libraries are still saved from the uploaded files.
+        </p>
+      )}
+      {selecting && (
+        <div className="saved-bar" role="group" aria-label="Selected translations">
+          <p role="status">
+            {selected.length
+              ? `${selected.length} selected${hiddenCount ? `, ${hiddenCount} not in this search` : ""}`
+              : "Select translations to save or delete"}
+          </p>
+          <div className="saved-bar-actions">
+            <Button variant="secondary" disabled={busy || !selected.length} onClick={() => void saveJson()}>
+              Save JSON
+            </Button>
+            <Button variant="secondary" disabled={busy || !selected.length} onClick={() => void saveLrc()}>
+              Save LRC
+            </Button>
+            <Button variant="destructive" disabled={busy || !selected.length} onClick={() => setConfirmDelete(true)}>
+              Delete
+            </Button>
+          </div>
+        </div>
       )}
       <AlertDialog
         contained
@@ -333,12 +415,14 @@ export function SavedTranslationDetail({
   item,
   view,
   onViewChange,
+  onOpenLyrics,
   onEdited,
   onDeleted,
 }: {
   item: SavedTranslationSummary;
   view: SavedView;
   onViewChange: (view: SavedView) => void;
+  onOpenLyrics: () => void;
   onEdited: (source: string, id: string) => void;
   onDeleted: () => void;
 }) {
@@ -381,7 +465,7 @@ export function SavedTranslationDetail({
           times,
           originalsMissing: false,
         };
-        persistDetail(loaded);
+        persistDetail(loaded, song);
         setDetail(loaded);
       })
       .catch(() => {
@@ -408,8 +492,9 @@ export function SavedTranslationDetail({
     };
   }, [item]);
 
-  function persistDetail(next: SavedDetail) {
+  function persistDetail(next: SavedDetail, song?: Song) {
     const prev = readSavedTranslationByKey(next.key);
+    const timed: LyricLine[] = [...(prev ? savedLines(prev) : []), ...(song?.lines || [])];
     writeSavedTranslationByKey(next.key, {
       lines: next.translations,
       language: next.language,
@@ -421,6 +506,10 @@ export function SavedTranslationDetail({
       track_id: prev?.track_id ?? null,
       originals: next.originals,
       times: next.times,
+      words: savedWords(next.originals, next.times, timed),
+      duration_secs: prev?.duration_secs ?? song?.duration_secs ?? null,
+      album: prev?.album || song?.album || null,
+      cover_url: prev?.cover_url || song?.cover_url || null,
     });
     onEdited(next.source, next.id);
   }
@@ -479,10 +568,9 @@ export function SavedTranslationDetail({
 
   return (
     <div className="saved-detail">
-      <p className="saved-detail-id">
-        <span className="saved-detail-title">{detail.title}</span>
-        <span className="saved-detail-meta">{detail.artist}</span>
-      </p>
+      <Button variant="secondary" onClick={onOpenLyrics}>
+        Open in player
+      </Button>
       <div className="saved-detail-lang">
         <label className="saved-lang-field">
           <span className="sr-only">Translation language</span>
@@ -526,6 +614,8 @@ export function SavedTranslationDetail({
       )}
       <SegmentedControl
         aria-label="Translation view"
+        variant="tray"
+        fullWidth
         value={view}
         onChange={(value) => onViewChange(value as SavedView)}
         options={[
@@ -594,21 +684,4 @@ function uniqueExportBase(title: string, artist: string, used: Set<string>) {
   }
   used.add(base.toLowerCase());
   return base;
-}
-
-export function SavedSettingsRow({
-  count,
-  onOpen,
-}: {
-  count: number;
-  onOpen: () => void;
-}) {
-  return (
-    <button type="button" className="menu-choice" onClick={onOpen}>
-      <span>Saved translations</span>
-      <span className="menu-choice-meta">
-        {count ? `${count} ${count === 1 ? "song" : "songs"}` : "None saved yet"}
-      </span>
-    </button>
-  );
 }

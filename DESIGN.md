@@ -149,8 +149,16 @@ Buttons and search fields are pills. Tags are 5px rounded rectangles. The deskto
 - The lyrics screen is the only surface
 - A settings button in the top left opens language, font, lyric alignment, appearance, a saved-translations page, and Gemini matching
 - When a song with saved lyrics plays, the player uses those saved lyrics automatically
-- The saved-translations page lists saved songs. Opening one shows the original and the saved translation, lets the listener edit the original lyrics and the translation, set a language tag and an optional translator credit, optionally upload a TTML file, and switch between overlapping and side-by-side views. The listener can select some or all saved translations and save them as JSON or as `.lrc` and `.tr.lrc` file pairs, upload translations from an icon at the top of that page, including a zip of one or more songs, and delete saved translations. JSON export keeps the original lyrics and timestamps. LRC uploads skip metadata tags and match lines by timestamp, leaving a line blank when the translation has no matching time
+- The saved-translations page lists saved songs. Opening one shows the original and the saved translation, lets the listener edit the original lyrics and the translation, set a language tag and an optional translator credit, optionally upload a TTML file, and switch between overlapping and side-by-side views. The listener can search by title or artist, press Select to pick some or all saved translations, and save them as JSON or as `.lrc` and `.tr.lrc` file pairs, upload translations from an icon at the top of that page, including a zip of one or more songs, and delete saved translations. JSON export keeps the original lyrics and timestamps. LRC uploads skip metadata tags and match lines by timestamp, leaving a line blank when the translation has no matching time
 - A three-dot menu in the top right opens lyric source, saved lyrics for the current song, a timing offset, and share
+- Both menus are sheets over the lyrics. The header names the page, with Back beside the title on inner pages, and the three-dot menu names the song under its title
+- Timing comes first in the three-dot menu, so the lyrics stay visible above the sheet while the listener adjusts it
+- Choices and links to other pages are rows in one rounded list with hairlines. The picked row has the leaf wash and a tick; a row that opens a page has a chevron
+- Short choices such as font, alignment, and appearance use a full-width segmented track
+- The saved-translations page has a search field at the top. Selecting is off until the listener presses Select; then rows get checkboxes, and a bar at the bottom holds save and delete. Done leaves selecting and clears it. During a search, Select all covers the results, and the bar says how many selected songs are not in the search
+- The Saved lyrics row in the three-dot menu has the leaf wash and says "In use for this song" when the song shows saved lyrics. If the saved translation is hidden because of the chosen language, a note says so
+- When Spotify has no song, the empty screen offers Browse saved songs. Without a Spotify song driving the lyrics, the player card is hidden: the title and artist sit above the lyrics, play and pause is an icon in the top bar, and tapping a line moves there. Follow Spotify shows by the title and in the three-dot menu when Spotify has a song
+- Menus follow the Dark appearance
 - Each source row shows line timing, word timing, or that the source has no lyrics for this song
 
 ### Lyric pair
@@ -161,6 +169,8 @@ Buttons and search fields are pills. Tags are 5px rounded rectangles. The deskto
 - When a song has word timing, upcoming words stay lighter, and sung words plus the word being sung share the same dark ink
 - Each timed word eases into place once as it is sung, then stays still
 - A line that is too long wraps onto the next row
+- An instrumental section shows `...` as the lyric line
+- The line under the last lyric credits the translator by name, as "Translated by …", when the source or the listener gives one. Otherwise it names the library
 - Edit translation opens line-by-line fields, or a paste field that matches a full translation to the lyric lines
 - Saved translations open on their own page, with editable original lyrics, translation, language, translator credit, optional TTML upload, overlapping or side-by-side views, selection, file save, upload, and delete
 - Album art comes from Spotify
@@ -169,7 +179,7 @@ Buttons and search fields are pills. Tags are 5px rounded rectangles. The deskto
 ## Do's and Don'ts
 
 ### Do:
-- **Do** show a human translation only when a lyric library provided one, or when the listener added one.
+- **Do** show a human translation only when a lyric library provided one in the chosen language, or when the listener added one.
 - **Do** keep a floating glass player at the bottom, with cover, title, artist, previous, play, and next.
 - **Do** wash the lyrics screen with a subtle gradient from the current album cover.
 - **Do** tint the player from the current album cover.

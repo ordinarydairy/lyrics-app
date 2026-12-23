@@ -1,3 +1,4 @@
+import { isInstrumentalLyric } from "./instrumental";
 import type { LyricLine, Song } from "./types";
 
 const STORE_PREFIX = "handline.translation.";
@@ -27,7 +28,14 @@ export type SavedTranslation = {
   track_id?: string | null;
   originals?: string[];
   times?: (number | null)[];
+  words?: SavedWords;
+  duration_secs?: number | null;
+  album?: string | null;
+  cover_url?: string | null;
 };
+
+/** Word times for each line, as [start, length, text], or null for a line without them. */
+export type SavedWords = ([number, number, string][] | null)[];
 
 export type SavedTranslationSummary = {
   key: string;
@@ -105,6 +113,61 @@ export function readSavedTranslationByKey(key: string): SavedTranslation | null 
   }
 }
 
+/** Compares lyrics by their letters, so spacing and capitals do not matter. */
+function lyricKey(text: string) {
+  return text.toLowerCase().replace(/\s+/g, "");
+}
+
+/** Word times from `from` for lines with the same text at about the same time. Undefined when there are none. */
+export function savedWords(originals: string[], times: (number | null)[], from: LyricLine[]): SavedWords | undefined {
+  const timed = from
+    .filter((line) => line.time_ms != null && line.words?.length)
+    .map((line) => ({ at: line.time_ms as number, key: lyricKey(line.original), words: line.words || [] }))
+    .filter((line) => lyricKey(line.words.map((word) => word.text).join("")) === line.key);
+  const words: SavedWords = originals.map((original, i) => {
+    const at = times[i];
+    const key = lyricKey(original);
+    if (at == null || !key) return null;
+    let best: (typeof timed)[number] | null = null;
+    for (const line of timed) {
+      if (line.key !== key || Math.abs(line.at - at) > 1500) continue;
+      if (!best || Math.abs(line.at - at) < Math.abs(best.at - at)) best = line;
+    }
+    return best ? best.words.map((word) => [word.time_ms, word.duration_ms, word.text]) : null;
+  });
+  return words.some(Boolean) ? words : undefined;
+}
+
+export function savedLines(saved: SavedTranslation): LyricLine[] {
+  return saved.lines.map((translation, i) => ({
+    time_ms: saved.times?.[i] ?? null,
+    original: saved.originals?.[i] || "",
+    translation: translation ?? null,
+    words: saved.words?.[i]?.map(([time_ms, duration_ms, text]) => ({ time_ms, duration_ms, text })),
+  }));
+}
+
+/** Keeps what a loaded song knows about timing with the saved one, so it can be followed later without a connection. */
+export function rememberSavedTiming(key: string, song: Song) {
+  const saved = readSavedTranslationByKey(key);
+  if (!saved) return;
+  const same = song.lines.length === saved.lines.length && key === translationKey(song);
+  const originals = saved.originals?.some(Boolean) ? saved.originals : same ? song.lines.map((line) => line.original) : undefined;
+  const times = saved.times?.length ? saved.times : same ? song.lines.map((line) => line.time_ms) : undefined;
+  const count = (words?: SavedWords) => words?.filter(Boolean).length || 0;
+  const found = originals && times ? savedWords(originals, times, song.lines) : undefined;
+  const next: SavedTranslation = {
+    ...saved,
+    originals,
+    times,
+    words: count(found) > count(saved.words) ? found : saved.words,
+    duration_secs: saved.duration_secs ?? song.duration_secs,
+    album: saved.album || song.album || null,
+    cover_url: saved.cover_url || song.cover_url,
+  };
+  if (JSON.stringify(next) !== JSON.stringify(saved)) writeSavedTranslationByKey(key, next);
+}
+
 export function rememberSavedMeta(key: string, title: string, artist: string, source: string, id: string) {
   try {
     const parsed = JSON.parse(localStorage.getItem(key) || "") as SavedTranslation;
@@ -119,8 +182,10 @@ export function rememberSavedMeta(key: string, title: string, artist: string, so
   }
 }
 
+/** Saves the song's translation and returns the key it is stored under. */
 export function writeSavedTranslation(song: Song, language: string | null, trackId?: string | null) {
-  const prev = findSavedTranslationForSong(song) || readSavedTranslation(song);
+  const inUse = song.saved_key ? withKeyIds(song.saved_key, readSavedTranslationByKey(song.saved_key)) : null;
+  const prev = inUse || findSavedTranslationForSong(song) || readSavedTranslation(song);
   const source = prev?.source || song.source;
   const id = prev?.id || song.id;
   const payload: SavedTranslation = {
@@ -134,8 +199,18 @@ export function writeSavedTranslation(song: Song, language: string | null, track
     track_id: trackId || prev?.track_id || null,
     originals: song.lines.map((line) => line.original),
     times: song.lines.map((line) => line.time_ms),
+    words: savedWords(
+      song.lines.map((line) => line.original),
+      song.lines.map((line) => line.time_ms),
+      [...song.lines, ...(prev ? savedLines(prev) : [])],
+    ),
+    duration_secs: song.duration_secs ?? prev?.duration_secs ?? null,
+    album: song.album || prev?.album || null,
+    cover_url: song.cover_url || prev?.cover_url || null,
   };
-  localStorage.setItem(translationKey({ source, id }), JSON.stringify(payload));
+  const key = translationKey({ source, id });
+  writeSavedTranslationByKey(key, payload);
+  return key;
 }
 
 export function rememberSavedTrack(saved: SavedTranslation, trackId: string | null | undefined) {
@@ -147,7 +222,13 @@ export function rememberSavedTrack(saved: SavedTranslation, trackId: string | nu
 }
 
 export function writeSavedTranslationByKey(key: string, saved: SavedTranslation) {
-  localStorage.setItem(key, JSON.stringify(saved));
+  try {
+    localStorage.setItem(key, JSON.stringify(saved));
+  } catch (err) {
+    // Word times take the most room. When storage is full, the translation matters more.
+    if (!saved.words) throw err;
+    localStorage.setItem(key, JSON.stringify({ ...saved, words: undefined }));
+  }
 }
 
 export function deleteSavedTranslationByKey(key: string) {
@@ -173,6 +254,12 @@ export function readSavedOverride(trackId: string): SavedTranslation | null {
     localStorage.removeItem(`${OVERRIDE_PREFIX}${trackId}`);
     return null;
   }
+  return withKeyIds(key, saved);
+}
+
+/** Older saves have no source and id of their own, but their key does. */
+function withKeyIds(key: string, saved: SavedTranslation | null): SavedTranslation | null {
+  if (!saved) return null;
   const rest = key.startsWith(STORE_PREFIX) ? key.slice(STORE_PREFIX.length) : "";
   const dot = rest.indexOf(".");
   return {
@@ -209,11 +296,12 @@ export function songFromSaved(
   for (let i = 0; i < count; i += 1) {
     const original = saved.originals?.[i] || "";
     const translation = saved.lines[i] ?? null;
-    if (!original && !translation) continue;
+    if (!original && !translation && saved.times?.[i] == null) continue;
     lines.push({
       time_ms: saved.times?.[i] ?? null,
       original,
       translation,
+      words: saved.words?.[i]?.map(([time_ms, duration_ms, text]) => ({ time_ms, duration_ms, text })),
     });
   }
   if (!lines.length) return null;
@@ -223,17 +311,18 @@ export function songFromSaved(
     source: saved.source,
     title: now?.title || saved.title || "Saved translation",
     artist: now?.artist || saved.artist || "",
-    album: now?.album || "",
-    duration_secs: now?.duration_secs ?? null,
-    cover_url: now?.cover_url ?? null,
+    album: now?.album || saved.album || "",
+    duration_secs: now?.duration_secs ?? saved.duration_secs ?? null,
+    cover_url: now?.cover_url ?? saved.cover_url ?? null,
     preview_url: null,
     translator: has ? saved.translator?.trim() || "Your translation" : null,
     translation_language: has ? saved.language : null,
     translation_kind: has ? "human" : "none",
     synced: lines.some((line) => line.time_ms != null),
-    word_synced: false,
+    word_synced: lines.some((line) => line.words?.length),
     lines,
     sample: saved.source === "sample",
+    saved_key: translationKey({ source: saved.source, id: saved.id }),
   };
 }
 
@@ -325,6 +414,23 @@ export function alignSavedValues<T>(
   return song.lines.map((_, i) => values[i] ?? fallback(i));
 }
 
+export function languageMatches(found: string | null | undefined, wanted: string) {
+  if (!found || found === "und") return false;
+  return found.toLowerCase().split("-")[0] === wanted.toLowerCase().split("-")[0];
+}
+
+export function songForLanguage(song: Song, lang: string): Song {
+  if (song.translation_kind !== "human") return song;
+  if (!song.translation_language || languageMatches(song.translation_language, lang)) return song;
+  return {
+    ...song,
+    lines: song.lines.map((line) => ({ ...line, translation: null })),
+    translation_kind: "none",
+    translator: null,
+    translation_language: null,
+  };
+}
+
 export function applySavedTranslation(song: Song, saved = findSavedTranslationForSong(song)): Song {
   if (!saved) return song;
   const canIndex = saved.lines.length === song.lines.length;
@@ -333,13 +439,17 @@ export function applySavedTranslation(song: Song, saved = findSavedTranslationFo
   const originals = saved.originals?.length
     ? alignSavedValues(song, saved.times, saved.originals, (i) => song.lines[i]?.original || "")
     : song.lines.map((line) => line.original);
+  const kept = savedWords(originals, song.lines.map((line) => line.time_ms), savedLines(saved));
   const lines = song.lines.map((line, i) => {
     const original = originals[i] || line.original;
     return {
       ...line,
       original,
       translation: translations[i] ? translations[i] : null,
-      words: original === line.original ? line.words : undefined,
+      words:
+        original === line.original && line.words?.length
+          ? line.words
+          : kept?.[i]?.map(([time_ms, duration_ms, text]) => ({ time_ms, duration_ms, text })),
     };
   });
   const has = lines.some((line) => Boolean(line.translation));
@@ -347,6 +457,8 @@ export function applySavedTranslation(song: Song, saved = findSavedTranslationFo
   return {
     ...song,
     lines,
+    word_synced: song.word_synced || lines.some((line) => line.words?.length),
+    saved_key: saved.source && saved.id ? translationKey({ source: saved.source, id: saved.id }) : null,
     translation_kind: has ? "human" : "none",
     translator: has ? credit || "Your translation" : null,
     translation_language: has ? saved.language || song.translation_language : null,
@@ -419,7 +531,9 @@ export function completeMatchedLines(
   const usable = raw.filter(
     (line) => !looksLikeExtra(line, context) && !looksLikeTitleLine(line) && !NOTE_LINE.test(line),
   );
-  const out = lines.map((_, i) => (matched[i] && matched[i]!.trim() ? matched[i] : null));
+  const out = lines.map((line, i) =>
+    isInstrumentalLyric(line.original) ? null : matched[i] && matched[i]!.trim() ? matched[i] : null,
+  );
   if (!usable.length) return out;
 
   const used = usable.map((line) =>
@@ -428,6 +542,7 @@ export function completeMatchedLines(
   const unused = usable.filter((_, i) => !used[i]);
 
   for (let i = 0; i < out.length && unused.length; i += 1) {
+    if (isInstrumentalLyric(lines[i].original)) continue;
     if (!out[i]) out[i] = unused.shift() || null;
   }
 
@@ -436,12 +551,13 @@ export function completeMatchedLines(
       out.length - 1,
       Math.max(0, Math.round(((index + 1) / (unused.length + 1)) * (out.length - 1))),
     );
+    if (isInstrumentalLyric(lines[at].original)) return;
     const current = out[at];
     out[at] = current ? `${current} ${line}`.replace(/\s+/g, " ").trim() : line;
   });
 
   for (let i = 0; i < out.length; i += 1) {
-    if (out[i]) continue;
+    if (isInstrumentalLyric(lines[i].original) || out[i]) continue;
     let nearest = -1;
     let best = Infinity;
     for (let j = 0; j < out.length; j += 1) {
@@ -461,7 +577,7 @@ export function completeMatchedLines(
 export function applyMatchedLines(song: Song, matched: (string | null)[], language: string | null): Song {
   const nextLines = song.lines.map((line, i) => ({
     ...line,
-    translation: matched[i] ? matched[i] : null,
+    translation: isInstrumentalLyric(line.original) ? null : matched[i] ? matched[i] : null,
   }));
   const has = nextLines.some((line) => Boolean(line.translation));
   return {
@@ -614,7 +730,7 @@ function matchTimed(lines: LyricLine[], timed: { time_ms: number; text: string }
   }
   const used = new Set<number>();
   return lines.map((line) => {
-    if (line.time_ms == null) return null;
+    if (line.time_ms == null || isInstrumentalLyric(line.original)) return null;
     let best = -1;
     let bestDelta = 2500;
     timed.forEach((row, i) => {
@@ -642,7 +758,9 @@ function median(values: number[]) {
 }
 
 function alignPlain(originals: string[], translated: string[], context: MatchContext = {}) {
-  const lyricLines = originals.map((line, i) => ({ text: line, index: i })).filter((line) => line.text);
+  const lyricLines = originals
+    .map((line, i) => ({ text: line, index: i }))
+    .filter((line) => line.text && !isInstrumentalLyric(line.text));
   const usableOriginals = lyricLines.length ? lyricLines.map((line) => line.text) : originals;
   const trimmed = collapseContinuations(usableOriginals, trimEdgeExtras(usableOriginals, translated, context));
   if (trimmed.length === usableOriginals.length && lyricLines.length === originals.length) {

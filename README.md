@@ -2,7 +2,7 @@
 
 iPhone lyrics reader with human-made translations only. The lyric engine is Rust. Fetching follows the public sources used by [Lyrimuse](https://github.com/Yudaotor/lyrimuse): NetEase, QQ Music, Kugou, and LRCLIB.
 
-Handline never machine-translates. If a library has no human translation, the original lyrics stay on screen. You can add a translation yourself.
+Handline never machine-translates. If a library has no human translation in the chosen language, the original lyrics stay on screen. You can add a translation yourself.
 
 ## Run
 
@@ -18,17 +18,21 @@ Showcase: [http://127.0.0.1:8787/showcase](http://127.0.0.1:8787/showcase)
 ## What it does
 
 - Follow the song playing in Spotify on this Mac, including play, pause, seek, previous, and next
-- Show a human translation under the original when the source provides one
+- Match lyrics to the playing song by title, artist, album, and duration
+- Show a human translation under the original when the source provides one in the chosen language
+- Prefer a lyric source with word timing after the song identity matches
 - Edit a translation line by line, or paste a full translation and match it to the lyric lines
 - Save a translation you add in this browser, see those saved translations in Settings, and use them automatically when that song plays again
-- Select saved translations and save them as JSON or as `.lrc` and `.tr.lrc` file pairs, upload translations from JSON, TTML, LRC pairs, or a zip of one or more songs, or delete saved translations. Songs that are not in the lyric libraries are still saved from the uploaded files
+- Search saved translations by title or artist, or press Select to pick several and save them as JSON or as `.lrc` and `.tr.lrc` file pairs, upload translations from JSON, TTML, LRC pairs, or a zip of one or more songs, or delete saved translations. Songs that are not in the lyric libraries are still saved from the uploaded files
+- Read saved songs without Spotify or a connection, and play through their saved line and word timing without audio
 - Edit saved original lyrics, set a language tag and translator credit, and match uploaded LRC lines by timestamp
 - Choose translation language, font, lyric alignment, and appearance from Settings
-- Choose the lyric source for the current song, apply saved lyrics when they do not load, shift lyric timing, and share the song from the top-right menu
+- Choose the lyric source for the current song, open saved lyrics from the top-right menu and search those songs, shift lyric timing, and share the song from the icon by the song name
 - Turn on a background visualizer that follows the song playing in Spotify
 - Use a Gemini API key to assign pasted translation lines to lyric lines, without machine-translating
 - Show whether each lyric source has line timing or word timing
 - Light each word as it is sung when the song has word timing
+- Show `...` as the lyric during an instrumental section
 - Show Spotify album art, title, and artist in a floating glass player, wash the screen with a subtle gradient from that cover, and tint the player from it
 - Use word timing from NetEase, QQ Music, Kugou, or AMLL when that source provides it
 - Follow the sung line unless you scroll to another part of the song

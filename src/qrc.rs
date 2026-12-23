@@ -213,13 +213,27 @@ pub fn decrypt_krc(data: &[u8]) -> Result<String> {
 }
 
 pub fn qrc_lyric_content(xml: &str) -> String {
-    if let Some(start) = xml.find("LyricContent=\"") {
-        let rest = &xml[start + 14..];
-        if let Some(end) = rest.find('"') {
-            return decode_xml_attr(&rest[..end]);
-        }
+    let Some(start) = xml.find("LyricContent=\"") else {
+        return xml.to_string();
+    };
+    let mut rest = &xml[start + 14..];
+    if let Some(next) = rest.find("<Lyric_") {
+        rest = &rest[..next];
+    }
+    if let Some(end) = qrc_content_end(rest) {
+        return decode_xml_attr(&rest[..end]);
     }
     xml.to_string()
+}
+
+fn qrc_content_end(rest: &str) -> Option<usize> {
+    let mut last = None;
+    for (idx, _) in rest.match_indices('"') {
+        if rest[idx + 1..].trim_start().starts_with("/>") {
+            last = Some(idx);
+        }
+    }
+    last.or_else(|| rest.rfind('"'))
 }
 
 fn decode_xml_attr(input: &str) -> String {
@@ -231,4 +245,22 @@ fn decode_xml_attr(input: &str) -> String {
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&amp;", "&")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_lyric_content_after_an_unescaped_quote() {
+        let xml = concat!(
+            r#"<Lyric_1 LyricType="1" LyricContent="[0,100]hello(0,100)"#,
+            "\n",
+            r#"[100,100]say "hi"(100,80)now(180,20)"/>"#,
+        );
+        let content = qrc_lyric_content(xml);
+        assert!(content.contains("[100,100]"));
+        assert!(content.contains("say \"hi\""));
+        assert!(!content.contains("/>"));
+    }
 }

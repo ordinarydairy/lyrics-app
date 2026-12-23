@@ -3,13 +3,15 @@ import {
   listSavedTranslations,
   readSavedTranslation,
   readSavedTranslationByKey,
+  savedLines,
+  savedWords,
   songFromSaved,
   translationKey,
   writeSavedTranslationByKey,
   type SavedTranslation,
   type SavedTranslationSummary,
 } from "./translate";
-import type { Song, TrackHit } from "./types";
+import type { LyricLine, LyricWord, Song, TrackHit } from "./types";
 
 export type TranslationArchive = {
   format: "handline-translations";
@@ -65,6 +67,7 @@ export async function importTranslations(rows: SavedTranslation[]) {
     let lines = row.lines;
     let originals = row.originals;
     let times = row.times;
+    let words = row.words;
     try {
       const song = await fetchSongLyrics(row.source, row.id);
       lines = alignSavedValues(song, row.times, row.lines, (i) => row.lines[i] ?? null);
@@ -74,6 +77,7 @@ export async function importTranslations(rows: SavedTranslation[]) {
         originals = song.lines.map((line) => line.original);
       }
       times = song.lines.map((line) => line.time_ms);
+      words = savedWords(originals, times, [...savedLines(row), ...song.lines]);
     } catch {
       // Keep the uploaded lines if the song cannot be fetched.
     }
@@ -87,6 +91,10 @@ export async function importTranslations(rows: SavedTranslation[]) {
       id: row.id,
       originals,
       times,
+      words,
+      duration_secs: row.duration_secs ?? null,
+      album: row.album ?? null,
+      cover_url: row.cover_url ?? null,
     });
     count += 1;
   }
@@ -145,7 +153,6 @@ export function parseLrcFile(raw: string) {
     const timed = line.match(LRC_LINE);
     if (timed) {
       const text = stripLrcMetaTags(timed[4]);
-      if (!text) continue;
       const frac = timed[3] ? Number(timed[3].padEnd(3, "0")) : 0;
       lines.push({
         time_ms: Number(timed[1]) * 60_000 + Number(timed[2]) * 1000 + frac,
@@ -816,24 +823,31 @@ export function parseTtml(raw: string) {
   const artist = metaValue(doc, "artists") || metaValue(doc, "artist") || "";
   const translationSpan = Array.from(doc.querySelectorAll("span")).find((span) => ttmRole(span) === "x-translation");
   const language = normalizeLang(translationSpan?.getAttribute("xml:lang") || doc.documentElement.getAttribute("xml:lang"));
-  const lines: { time_ms: number | null; original: string; translation: string | null }[] = [];
+  const lines: LyricLine[] = [];
   for (const node of Array.from(doc.querySelectorAll("p"))) {
     const time_ms = parseTtmlClock(node.getAttribute("begin"));
     let translation: string | null = null;
     const words: string[] = [];
+    const timed: LyricWord[] = [];
     for (const span of Array.from(node.querySelectorAll("span"))) {
       const role = ttmRole(span);
-      const text = (span.textContent || "").replace(/\s+/g, " ");
+      let text = (span.textContent || "").replace(/\s+/g, " ");
       if (role === "x-translation") {
         if (!translation && text.trim()) translation = text.trim();
         continue;
       }
       if (role === "x-roman") continue;
-      if (text) words.push(text);
+      if (!text) continue;
+      const after = span.nextSibling;
+      if (after?.nodeType === Node.TEXT_NODE && /^\s/.test(after.textContent || "")) text += " ";
+      words.push(text);
+      const begin = parseTtmlClock(span.getAttribute("begin"));
+      const end = parseTtmlClock(span.getAttribute("end"));
+      if (begin != null && end != null) timed.push({ time_ms: begin, duration_ms: Math.max(0, end - begin), text });
     }
     const original = (words.length ? words.join("") : ttmlOriginalText(node)).replace(/\s+/g, " ").trim();
     if (!original) continue;
-    lines.push({ time_ms, original, translation });
+    lines.push({ time_ms, original, translation, words: timed });
   }
   if (!lines.length) throw new Error("That TTML file has no lyric lines.");
   return { title, artist, language, lines };
@@ -854,7 +868,7 @@ export async function importTtmlFile(
     const translations = matched.lines.map((line, i) => matchTtmlLine(line.time_ms, parsed.lines, i)?.translation || null);
     if (translations.some(Boolean)) {
       const originals = matched.lines.map((line, i) => matchTtmlLine(line.time_ms, parsed.lines, i)?.original || line.original);
-      writeImportedSong(matched, translations, originals, parsed.language);
+      writeImportedSong(matched, translations, originals, parsed.language, parsed.lines);
       return matched;
     }
   }
@@ -865,6 +879,7 @@ export async function importTtmlFile(
     uploaded.lines.map((line) => line.translation),
     uploaded.lines.map((line) => line.original),
     parsed.language,
+    parsed.lines,
   );
   return uploaded;
 }
@@ -874,7 +889,9 @@ function writeImportedSong(
   lines: (string | null)[],
   originals: string[],
   language: string | null = null,
+  timed: LyricLine[] = [],
 ) {
+  const times = song.lines.map((line) => line.time_ms);
   writeSavedTranslationByKey(translationKey(song), {
     lines: song.lines.map((_, i) => lines[i] ?? null),
     language,
@@ -884,7 +901,11 @@ function writeImportedSong(
     source: song.source,
     id: song.id,
     originals,
-    times: song.lines.map((line) => line.time_ms),
+    times,
+    words: savedWords(originals, times, [...timed, ...song.lines]),
+    duration_secs: song.duration_secs,
+    album: song.album || null,
+    cover_url: song.cover_url,
   });
 }
 

@@ -101,7 +101,13 @@ pub fn parse_lrc(input: &str) -> Vec<(Option<u32>, String)> {
             rest = &rest[m.end()..];
         }
         let text = rest.trim().to_string();
-        if text.is_empty() || is_credit_line(&text) || meta_re().is_match(&text) {
+        if is_credit_line(&text) || meta_re().is_match(&text) {
+            continue;
+        }
+        if text.is_empty() {
+            for t in times {
+                out.push((Some(t), String::new()));
+            }
             continue;
         }
         if times.is_empty() {
@@ -124,16 +130,20 @@ pub fn merge_translation(
         .iter()
         .enumerate()
         .map(|(i, (time, text))| {
-            let translated = match time {
-                Some(ms) => translation
-                    .iter()
-                    .filter_map(|(t, s)| t.map(|tt| (tt.abs_diff(*ms), s)))
-                    .min_by_key(|(d, _)| *d)
-                    .filter(|(d, _)| *d <= 450)
-                    .map(|(_, s)| s.clone()),
-                None => translation.get(i).map(|(_, s)| s.clone()),
-            }
-            .filter(|s| !s.trim().is_empty() && s.trim() != text.trim());
+            let translated = if text.trim().is_empty() {
+                None
+            } else {
+                match time {
+                    Some(ms) => translation
+                        .iter()
+                        .filter_map(|(t, s)| t.map(|tt| (tt.abs_diff(*ms), s)))
+                        .min_by_key(|(d, _)| *d)
+                        .filter(|(d, _)| *d <= 450)
+                        .map(|(_, s)| s.clone()),
+                    None => translation.get(i).map(|(_, s)| s.clone()),
+                }
+                .filter(|s| !s.trim().is_empty() && s.trim() != text.trim())
+            };
             LyricLine {
                 time_ms: *time,
                 original: text.clone(),
@@ -191,7 +201,7 @@ pub fn parse_yrc(input: &str) -> Vec<LyricLine> {
         }
         let original: String = words.iter().map(|w| w.text.as_str()).collect();
         let original = original.trim().to_string();
-        if original.is_empty() || is_credit_line(&original) {
+        if is_credit_line(&original) {
             continue;
         }
         out.push(LyricLine {
@@ -242,7 +252,7 @@ pub fn parse_qrc(input: &str) -> Vec<LyricLine> {
         }
         if words.is_empty() {
             let original = rest.trim().to_string();
-            if original.is_empty() || is_credit_line(&original) {
+            if is_credit_line(&original) {
                 continue;
             }
             out.push(LyricLine {
@@ -255,7 +265,7 @@ pub fn parse_qrc(input: &str) -> Vec<LyricLine> {
         }
         let original: String = words.iter().map(|w| w.text.as_str()).collect();
         let original = original.trim().to_string();
-        if original.is_empty() || is_credit_line(&original) {
+        if is_credit_line(&original) {
             continue;
         }
         out.push(LyricLine {
@@ -306,7 +316,7 @@ pub fn parse_krc(input: &str) -> Vec<LyricLine> {
             words.iter().map(|w| w.text.as_str()).collect()
         };
         let original = original.trim().to_string();
-        if original.is_empty() || is_credit_line(&original) {
+        if is_credit_line(&original) {
             continue;
         }
         out.push(LyricLine {
@@ -388,13 +398,21 @@ pub fn parse_ttml(input: &str) -> Vec<LyricLine> {
         } else {
             words.iter().map(|w| w.text.as_str()).collect::<String>().trim().to_string()
         };
-        if original.is_empty() || is_credit_line(&original) {
+        if is_credit_line(&original) {
             continue;
         }
+        if original.is_empty() && time_ms.is_none() {
+            continue;
+        }
+        let translation = if original.is_empty() {
+            None
+        } else {
+            translation.map(|(_, text)| text)
+        };
         out.push(LyricLine {
             time_ms,
             original,
-            translation: translation.map(|(_, text)| text),
+            translation,
             words,
         });
     }
@@ -411,25 +429,113 @@ pub fn ttml_translation_language(input: &str) -> Option<String> {
     None
 }
 
+/// Letters and digits only, lowercased, so two transcriptions of a line compare equal.
+fn line_key(text: &str) -> String {
+    text.chars()
+        .flat_map(char::to_lowercase)
+        .filter(|ch| ch.is_alphanumeric())
+        .collect()
+}
+
+/// Lines somebody sings: not the empty or symbol-only lines that mark a break.
+fn is_sung(line: &LyricLine) -> bool {
+    line.original.chars().any(char::is_alphanumeric)
+}
+
+/// Copies word times onto lines. The same text within a few seconds wins over a line that is only
+/// close in time, and each timed line is used once.
 pub fn attach_words(lines: &mut [LyricLine], timed: &[LyricLine]) -> usize {
+    const SAME_TEXT_MS: u32 = 2500;
+    const NEAR_MS: u32 = 900;
+    let keys: Vec<String> = timed.iter().map(|item| line_key(&item.original)).collect();
+    let mut used = vec![false; timed.len()];
     let mut attached = 0;
-    for line in lines.iter_mut() {
+    for line in lines.iter_mut().filter(|line| is_sung(line)) {
         let Some(time) = line.time_ms else {
             continue;
         };
-        let Some(src) = timed
+        let key = line_key(&line.original);
+        let found = timed
             .iter()
-            .filter(|item| item.time_ms.is_some() && !item.words.is_empty())
-            .min_by_key(|item| item.time_ms.unwrap().abs_diff(time))
-        else {
-            continue;
-        };
-        if src.time_ms.unwrap().abs_diff(time) <= 900 {
-            line.words = src.words.clone();
+            .enumerate()
+            .filter(|(i, item)| !used[*i] && !item.words.is_empty())
+            .filter_map(|(i, item)| {
+                let away = item.time_ms?.abs_diff(time);
+                let other_text = keys[i] != key;
+                (away <= if other_text { NEAR_MS } else { SAME_TEXT_MS }).then_some((other_text, away, i))
+            })
+            .min();
+        if let Some((_, _, i)) = found {
+            line.words = timed[i].words.clone();
+            used[i] = true;
             attached += 1;
         }
     }
     attached
+}
+
+/// Share of the sung lines in `timed` whose text also appears in `lines`.
+pub fn text_agreement(lines: &[LyricLine], timed: &[LyricLine]) -> f64 {
+    let known: std::collections::HashSet<String> = lines.iter().map(|line| line_key(&line.original)).collect();
+    let sung: Vec<&LyricLine> = timed.iter().filter(|line| is_sung(line)).collect();
+    if sung.is_empty() {
+        return 0.0;
+    }
+    let same = sung.iter().filter(|line| known.contains(&line_key(&line.original))).count();
+    same as f64 / sung.len() as f64
+}
+
+/// Overlap of two songs' words from 0 to 1, by runs of three characters, so it does not matter
+/// where each one breaks its lines.
+pub fn text_similarity(a: &[LyricLine], b: &[LyricLine]) -> f64 {
+    let runs = |lines: &[LyricLine]| -> std::collections::HashSet<[char; 3]> {
+        let text: Vec<char> = lines.iter().flat_map(|line| line_key(&line.original).chars().collect::<Vec<_>>()).collect();
+        text.windows(3).map(|run| [run[0], run[1], run[2]]).collect()
+    };
+    let (a, b) = (runs(a), runs(b));
+    let all = a.union(&b).count();
+    if all == 0 {
+        return 0.0;
+    }
+    a.intersection(&b).count() as f64 / all as f64
+}
+
+/// Drops an opening "Title - Artist" line. Some libraries put the song's own name in the first line.
+pub fn drop_title_line(lines: &mut Vec<LyricLine>, title: &str) {
+    let title = line_key(title);
+    let is_title = lines.first().is_some_and(|line| {
+        line.original
+            .split_once(" - ")
+            .is_some_and(|(name, _)| !title.is_empty() && line_key(name).starts_with(&title))
+    });
+    if is_title && lines.len() > 1 {
+        lines.remove(0);
+    }
+}
+
+/// Puts the translations of `existing` on the lines of `base`, by the same text first and then by time.
+pub fn carry_translations(base: &[LyricLine], existing: &[LyricLine]) -> Vec<LyricLine> {
+    const SAME_TEXT_MS: u32 = 5000;
+    let by_time = overlay_translation(base, existing);
+    by_time
+        .into_iter()
+        .map(|mut line| {
+            let key = line_key(&line.original);
+            let Some(ms) = line.time_ms.filter(|_| !key.is_empty()) else {
+                return line;
+            };
+            let same = existing
+                .iter()
+                .filter(|item| item.translation.is_some() && line_key(&item.original) == key)
+                .filter_map(|item| item.time_ms.map(|t| (t.abs_diff(ms), item)))
+                .filter(|(away, _)| *away <= SAME_TEXT_MS)
+                .min_by_key(|(away, _)| *away);
+            if let Some((_, item)) = same {
+                line.translation = item.translation.clone();
+            }
+            line
+        })
+        .collect()
 }
 
 pub fn overlay_translation(base: &[LyricLine], existing: &[LyricLine]) -> Vec<LyricLine> {
@@ -449,7 +555,11 @@ pub fn overlay_translation(base: &[LyricLine], existing: &[LyricLine]) -> Vec<Ly
                 None => None,
             }
             .or_else(|| line.translation.clone())
-            .filter(|text| !text.trim().is_empty() && text.trim() != line.original.trim());
+            .filter(|text| {
+                !line.original.trim().is_empty()
+                    && !text.trim().is_empty()
+                    && text.trim() != line.original.trim()
+            });
             LyricLine {
                 time_ms: line.time_ms,
                 original: line.original.clone(),
@@ -462,6 +572,36 @@ pub fn overlay_translation(base: &[LyricLine], existing: &[LyricLine]) -> Vec<Ly
 
 pub fn word_line_count(lines: &[LyricLine]) -> usize {
     lines.iter().filter(|line| !line.words.is_empty()).count()
+}
+
+/// Share of the sung lines that have word times.
+pub fn word_coverage(lines: &[LyricLine]) -> f64 {
+    let sung = lines.iter().filter(|line| is_sung(line)).count();
+    if sung == 0 {
+        return 0.0;
+    }
+    let timed = lines.iter().filter(|line| is_sung(line) && !line.words.is_empty()).count();
+    timed as f64 / sung as f64
+}
+
+/// Whether the word times are complete enough to call the song word-timed. A fragment that stops
+/// partway would light words for a while and then quietly fall back to whole lines.
+pub fn has_word_timing(lines: &[LyricLine]) -> bool {
+    let Some(last_sung) = last_sung_ms(lines) else {
+        return false;
+    };
+    let last_timed = lines
+        .iter()
+        .filter(|line| !line.words.is_empty())
+        .filter_map(|line| line.time_ms)
+        .max()
+        .unwrap_or(0);
+    word_coverage(lines) >= 0.6 && last_timed as f64 >= last_sung as f64 * 0.8
+}
+
+/// When the last sung line starts. Trailing empty lines are a marker for the end of the track, not lyrics.
+pub fn last_sung_ms(lines: &[LyricLine]) -> Option<u32> {
+    lines.iter().filter(|line| is_sung(line)).filter_map(|line| line.time_ms).max()
 }
 
 pub fn translation_language(text: &str) -> &'static str {
@@ -575,6 +715,16 @@ mod tests {
     }
 
     #[test]
+    fn keeps_empty_timed_lines_for_instrumental_breaks() {
+        let lines = parse_lrc("[00:12.00]Hello night\n[00:20.00]\n[00:28.00]Stay with me\n");
+        assert_eq!(lines.len(), 3);
+        assert_eq!(lines[1], (Some(20_000), String::new()));
+        let merged = merge_translation(&lines, &parse_lrc("[00:20.10]instrumental translation\n"));
+        assert_eq!(merged[1].original, "");
+        assert_eq!(merged[1].translation, None);
+    }
+
+    #[test]
     fn parses_yrc_words_and_keeps_parentheses() {
         let lines = parse_yrc("[1200,800](1200,300,0)Go (oh)\n[24080,800](24080,280,0)半(24360,210,0)夜\n");
         assert_eq!(lines[0].original, "Go (oh)");
@@ -619,5 +769,72 @@ mod tests {
         assert_eq!(lines[0].words.len(), 2);
         assert_eq!(lines[0].words[1].time_ms, 24360);
         assert_eq!(lines[0].original, "半夜");
+    }
+
+    fn timed_line(ms: u32, text: &str, words: bool) -> LyricLine {
+        LyricLine {
+            time_ms: Some(ms),
+            original: text.into(),
+            translation: None,
+            words: if words {
+                vec![LyricWord { time_ms: ms, duration_ms: 400, text: text.into() }]
+            } else {
+                vec![]
+            },
+        }
+    }
+
+    #[test]
+    fn a_fragment_of_word_times_is_not_word_timing() {
+        let full: Vec<_> = (0..10).map(|i| timed_line(i * 1000, "la", true)).collect();
+        let start_only: Vec<_> = (0..10).map(|i| timed_line(i * 1000, "la", i < 3)).collect();
+        assert!(has_word_timing(&full));
+        assert!(!has_word_timing(&start_only));
+        assert!(!has_word_timing(&[]));
+    }
+
+    #[test]
+    fn breaks_and_end_markers_do_not_count_against_word_timing() {
+        let mut lines: Vec<_> = (0..4).map(|i| timed_line(i * 1000, "la", true)).collect();
+        lines.push(timed_line(90_000, "", false));
+        assert!(has_word_timing(&lines));
+        assert_eq!(last_sung_ms(&lines), Some(3000));
+    }
+
+    #[test]
+    fn words_go_to_the_line_with_the_same_text() {
+        let mut lines = vec![timed_line(1000, "One", false), timed_line(1800, "Two", false)];
+        let timed = vec![timed_line(1700, "one", true), timed_line(2500, "two", true)];
+        assert_eq!(attach_words(&mut lines, &timed), 2);
+        assert_eq!(lines[0].words[0].text, "one");
+        assert_eq!(lines[1].words[0].text, "two");
+    }
+
+    #[test]
+    fn translations_follow_the_text_when_times_differ() {
+        let mut old = timed_line(1000, "Hello", false);
+        old.translation = Some("Bonjour".into());
+        let carried = carry_translations(&[timed_line(3000, "hello", true)], &[old]);
+        assert_eq!(carried[0].translation.as_deref(), Some("Bonjour"));
+        assert_eq!(carried[0].words.len(), 1);
+    }
+
+    #[test]
+    fn compares_words_without_minding_line_breaks() {
+        let a = [timed_line(0, "one two", false), timed_line(1, "three four", false)];
+        let b = [timed_line(0, "One two three", false), timed_line(1, "four", false)];
+        let other = [timed_line(0, "nothing alike here", false)];
+        assert_eq!(text_similarity(&a, &b), 1.0);
+        assert!(text_similarity(&a, &other) < 0.1);
+    }
+
+    #[test]
+    fn drops_the_songs_own_name_but_not_a_lyric() {
+        let mut lines = vec![timed_line(0, "Belle (Live) - Garou", true), timed_line(1, "Belle - oh", true)];
+        drop_title_line(&mut lines, "Belle");
+        assert_eq!(lines.len(), 1);
+        let mut sung = vec![timed_line(0, "Belle", true), timed_line(1, "Oh", true)];
+        drop_title_line(&mut sung, "Belle");
+        assert_eq!(sung.len(), 2);
     }
 }

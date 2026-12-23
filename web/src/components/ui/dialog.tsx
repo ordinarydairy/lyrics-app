@@ -47,7 +47,7 @@ type Shared = Omit<ComponentPropsWithoutRef<"dialog">, "title" | "open" | "child
   title: ReactNode;
   /** A quiet line under the title – read out with it */
   description?: ReactNode;
-  /** A control in the title slot, such as Back. The title stays as the dialog name. */
+  /** A control before the title, such as Back */
   leading?: ReactNode;
   /** sm: 400px · md: 480px · lg: 720px – never wider than the window */
   size?: "sm" | "md" | "lg";
@@ -351,12 +351,20 @@ function Layer({
     };
     el.addEventListener("cancel", cancel);
     el.addEventListener("close", closed);
+    // Contained: the browser drops the focus to the page when the focused control goes away or is disabled, so
+    // Escape and Tab still have to reach the dialog from there – unless another one is open on top
+    const stray = (e: KeyboardEvent) => {
+      const at = document.activeElement;
+      if ((!at || at === document.body) && !el.querySelector(".ui-dlgc[open]")) key(e);
+    };
     el.addEventListener("keydown", key);
+    if (!modal) document.addEventListener("keydown", stray);
     return () => {
       window.clearTimeout(listTimer);
       el.removeEventListener("cancel", cancel);
       el.removeEventListener("close", closed);
       el.removeEventListener("keydown", key);
+      document.removeEventListener("keydown", stray);
       const inside = el.contains(document.activeElement);
       if (el.open) el.close();
       if (modal) unlockScroll();
@@ -400,9 +408,9 @@ function Layer({
       </style>
       <div ref={panel} className="ui-dlgc__panel" data-size={size} data-alert={alert || undefined} tabIndex={-1} style={panelStyle}>
         <div className="ui-dlgc__head">
-          <div className="ui-dlgc__heading">
+          <div className="ui-dlgc__heading" data-leading={leading ? "" : undefined}>
             {leading ? <div className="ui-dlgc__leading">{leading}</div> : null}
-            <h2 className={leading ? "ui-dlgc__title ui-dlgc__title-hidden" : "ui-dlgc__title"} id={titleId}>
+            <h2 className="ui-dlgc__title" id={titleId}>
               {title}
             </h2>
             {shows(description) && (
@@ -608,7 +616,11 @@ const css = /* css */ `
 .ui-dlgc__heading { display: grid; flex: 1; gap: 4px; min-width: 0; }
 .ui-dlgc__leading { display: flex; align-items: center; min-height: 28px; }
 .ui-dlgc__title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; letter-spacing: -0.005em; color: var(--ui-dlgc-strong); overflow-wrap: anywhere; }
-.ui-dlgc__title-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+/* With a control before it, the title keeps to one line beside it */
+.ui-dlgc__heading[data-leading] { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 4px; }
+.ui-dlgc__heading[data-leading] .ui-dlgc__leading { grid-row: 1 / span 2; margin-inline-start: -12px; }
+.ui-dlgc__heading[data-leading] .ui-dlgc__title:last-child { grid-row: 1 / span 2; }
+.ui-dlgc__heading[data-leading] :is(.ui-dlgc__title, .ui-dlgc__desc) { grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ui-dlgc__desc { margin: 0; color: var(--ui-dlgc-text); overflow-wrap: anywhere; }
 
 .ui-dlgc__close {
