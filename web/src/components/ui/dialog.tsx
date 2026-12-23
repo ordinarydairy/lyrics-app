@@ -49,6 +49,8 @@ type Shared = Omit<ComponentPropsWithoutRef<"dialog">, "title" | "open" | "child
   description?: ReactNode;
   /** A control before the title, such as Back */
   leading?: ReactNode;
+  /** Controls beside the ×, such as Reload */
+  actions?: ReactNode;
   /** sm: 400px · md: 480px · lg: 720px – never wider than the window */
   size?: "sm" | "md" | "lg";
   /** Any width instead of a size, e.g. 560 or "40rem" */
@@ -80,6 +82,7 @@ export function Dialog({
   title,
   description,
   leading,
+  actions,
   size = "md",
   width,
   initialFocus,
@@ -102,6 +105,7 @@ export function Dialog({
         title={title}
         description={description}
         leading={leading}
+        actions={actions}
         size={size}
         width={width}
         initialFocus={initialFocus}
@@ -239,6 +243,7 @@ function Layer({
   title,
   description,
   leading,
+  actions,
   size = "md",
   width,
   initialFocus,
@@ -419,6 +424,7 @@ function Layer({
               </p>
             )}
           </div>
+          {actions ? <div className="ui-dlgc__actions">{actions}</div> : null}
           {close && (
             <button type="button" className="ui-dlgc__close" aria-label={close.label} title={close.label} onClick={close.onClick}>
               {/* Cancel01 – Hugeicons Free (MIT, © Hugeicons, hugeicons.com) */}
@@ -614,6 +620,7 @@ const css = /* css */ `
 .ui-dlgc__head:last-child { padding-bottom: 20px; }
 .ui-dlgc__panel[data-alert] .ui-dlgc__head { padding-top: 20px; }
 .ui-dlgc__heading { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.ui-dlgc__actions { display: flex; flex: none; align-items: center; height: 28px; margin-block: -1.5px 0; }
 .ui-dlgc__leading { display: flex; align-items: center; min-height: 28px; }
 .ui-dlgc__title { margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; letter-spacing: -0.005em; color: var(--ui-dlgc-strong); overflow-wrap: anywhere; }
 /* With a control before it, the title keeps to one line beside it */

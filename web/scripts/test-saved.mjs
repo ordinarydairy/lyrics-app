@@ -16,12 +16,13 @@ globalThis.localStorage = {
   },
 };
 const t = await import("../src/translate");
+const io = await import("../src/saved-io");
 
-function test(name, run) {
+async function test(name, run) {
   store.clear();
   room = Infinity;
   try {
-    run();
+    await run();
     console.log(`PASS ${name}`);
   } catch (err) {
     console.error(`FAIL ${name}\n${err.message}`);
@@ -51,21 +52,21 @@ const song = () => ({
   ],
 });
 
-test("a saved song comes back with its word times and length", () => {
+await test("a saved song comes back with its word times and length", () => {
   const key = t.writeSavedTranslation(song(), "fr");
   const back = t.songFromSaved(t.readSavedTranslationByKey(key));
   same(back.lines[0].words, song().lines[0].words);
   same([back.duration_secs, back.album, back.word_synced, back.saved_key], [60, "Night", true, key]);
 });
 
-test("a changed original line drops its word times", () => {
+await test("a changed original line drops its word times", () => {
   const next = song();
   next.lines[0].original = "one too";
   const back = t.songFromSaved(t.readSavedTranslationByKey(t.writeSavedTranslation(next, "fr")));
   same([back.lines[0].words, back.lines[1].words?.length], [undefined, 1]);
 });
 
-test("an older save picks up word times without losing the translation", () => {
+await test("an older save picks up word times without losing the translation", () => {
   const key = "handline.translation.netease.9";
   store.set(key, JSON.stringify({ lines: ["un deux", null], language: "fr", title: "Lamp", source: "netease", id: "9" }));
   t.rememberSavedTiming(key, song());
@@ -73,12 +74,121 @@ test("an older save picks up word times without losing the translation", () => {
   same([back.lines[0].original, back.lines[0].translation, back.lines[0].words.length], ["one two", "un deux", 2]);
 });
 
-test("word times from another moment in the song are not used", () => {
+await test("word times from another moment in the song are not used", () => {
   same(t.savedWords(["three"], [9000], song().lines), undefined);
 });
 
-test("the translation is kept when storage has no room for word times", () => {
+await test("the translation is kept when storage has no room for word times", () => {
   room = store.get(t.writeSavedTranslation(song(), "fr")).length - 1;
+  store.clear();
   const saved = t.readSavedTranslationByKey(t.writeSavedTranslation(song(), "fr"));
   same([saved.lines[0], saved.words], ["un deux", undefined]);
+});
+
+await test("saved line times win over the library's, which only adds word times", () => {
+  const saved = { lines: ["un deux", "trois"], originals: ["one two", "three"], times: [1200, 3300], language: "fr", source: "upload", id: "u1" };
+  const shown = t.applySavedTranslation(song(), saved);
+  same(shown.lines.map((line) => line.time_ms), [1200, 3300]);
+  same(shown.lines[0].words.map((word) => word.time_ms), [1200, 1600]);
+  same(shown.lines[1].words[0].time_ms, 3300);
+  same(shown.saved_key, "handline.translation.upload.u1");
+});
+
+await test("choosing the library skips the save, and choosing the save brings it back", () => {
+  const key = t.writeSavedTranslation(song(), "fr", "track");
+  const find = () => t.findSavedTranslationForSong({ title: "Lamp", artist: "Mira", track_id: "track" });
+  same(find().lines[0], "un deux");
+  t.chooseLibrary("track");
+  same(find(), null);
+  t.writeSavedOverride("track", key);
+  same(find().lines[0], "un deux");
+});
+
+await test("editing library lyrics does not overwrite an existing save", () => {
+  const first = t.writeSavedTranslation(song(), "fr");
+  const other = song();
+  other.lines[0].translation = "autre";
+  const second = t.writeSavedTranslation(other, "fr");
+  same([first === second, t.readSavedTranslationByKey(first).lines[0]], [false, "un deux"]);
+  same(t.writeSavedTranslation({ ...other, saved_key: second }, "fr"), second);
+});
+
+/** The library knows this song under netease.9, with its own times. */
+const library = async (url) => {
+  const path = String(url);
+  const body = path.startsWith("/api/search")
+    ? [{ id: "9", source: "netease", title: "Lamp", artist: "Mira", album: "", duration_secs: 60 }]
+    : song();
+  return { ok: true, json: async () => body };
+};
+const file = (path, text) => ({ path, file: new File([text], path) });
+
+await test("an uploaded LRC pair keeps its own times, credit and language", async () => {
+  globalThis.fetch = library;
+  const result = await io.importUploadedFiles(
+    [
+      file("Lamp.lrc", "[ti:Lamp]\n[ar:Mira]\n[by:Timer]\n[00:01.20]one two\n[00:03.30]three\n"),
+      file("Lamp.tr.lrc", "[ti:Lamp]\n[ar:Mira]\n[la:fr]\n[by:Ana]\n[00:01.20]un deux\n[00:03.30]trois\n"),
+    ],
+    null,
+  );
+  const saved = t.readSavedTranslationByKey("handline.translation.netease.9");
+  same([saved.times, saved.lines, saved.translator, saved.language], [[1200, 3300], ["un deux", "trois"], "Ana", "fr"]);
+  same(saved.words[0][0][0], 1200);
+  same(io.uploadNote(result), "Uploaded Lamp. Word timing. Translated by Ana.");
+});
+
+await test("the by tag of the original is not taken for the translator", async () => {
+  globalThis.fetch = library;
+  await io.importUploadedFiles(
+    [file("Lamp.lrc", "[ti:Lamp]\n[by:Timer]\n[00:01.20]one two\n"), file("Lamp.tr.lrc", "[ti:Lamp]\n[00:01.20]un deux\n")],
+    null,
+  );
+  same(t.readSavedTranslationByKey("handline.translation.netease.9").translator, null);
+});
+
+await test("an uploaded Gringoire archive keeps its credit and word times without a lookup", async () => {
+  globalThis.fetch = async () => {
+    throw new Error("offline");
+  };
+  const row = {
+    title: "Lamp",
+    artist: "Mira",
+    source: null,
+    id: null,
+    language: "fr",
+    translator: "Ana",
+    originals: ["one two"],
+    times: [1200],
+    lines: ["un deux"],
+    gringoire: { album: "Night", rows: [{ time_ms: 1200, words: [w(1200, 300, "one "), w(1500, 300, "two")] }] },
+  };
+  const { saved } = await io.importUploadedFiles([file("a.json", JSON.stringify({ translations: [row] }))], null);
+  same([saved[0].translator, saved[0].source, saved[0].words[0].length, saved[0].album], ["Ana", "upload", 2, "Night"]);
+});
+
+await test("a credit is read from a line only when it says so", () => {
+  same(io.creditInLines(["Translated by Ana", "un deux"]), "Ana");
+  same(io.creditInLines(["翻译：小明", "一二"]), "小明");
+  same(io.creditInLines(["Lost in translation", "Translation is hard"]), null);
+});
+
+await test("a saved .tr.lrc carries the credit back", () => {
+  const text = io.songToLrc({ ...song(), translator: "Ana", translation_language: "fr" }, "translation");
+  const back = io.parseLrcFile(text);
+  same([back.by, back.language, io.songToLrc({ ...song(), translator: "Ana" }, "original").includes("[by:")], ["Ana", "fr", false]);
+});
+
+await test("undoing an edit puts the save and the choice back, and removes what the edit made", () => {
+  const key = t.writeSavedTranslation(song(), "fr", "track");
+  t.chooseLibrary("track");
+  const restore = t.savedCheckpoint(null, "track");
+  const made = t.writeSavedTranslation(song(), "en", "track");
+  t.writeSavedOverride("track", made);
+  restore(made);
+  same([t.readSavedTranslationByKey(made), t.usesLibrary("track"), t.readSavedTranslationByKey(key).lines[0]], [null, true, "un deux"]);
+  const again = t.savedCheckpoint(key, "track");
+  t.writeSavedTranslationByKey(key, { ...t.readSavedTranslationByKey(key), lines: ["changed", null] });
+  again(key);
+  same(t.readSavedTranslationByKey(key).lines[0], "un deux");
 });

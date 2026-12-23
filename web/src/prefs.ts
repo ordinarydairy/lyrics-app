@@ -1,4 +1,5 @@
-export type LyricFont = "sans" | "serif" | "rounded";
+import { isLyricFont, type LyricFont } from "./fonts";
+
 export type LyricAlign = "start" | "center" | "end";
 export type Appearance = "cover" | "light" | "dark";
 
@@ -25,7 +26,7 @@ export function readPrefs(): Prefs {
   try {
     const parsed = JSON.parse(localStorage.getItem(PREFS_KEY) || "") as Partial<Prefs>;
     return {
-      font: parsed.font === "serif" || parsed.font === "rounded" ? parsed.font : "sans",
+      font: isLyricFont(parsed.font) ? parsed.font : "sans",
       align: parsed.align === "center" || parsed.align === "end" ? parsed.align : "start",
       appearance: parsed.appearance === "light" || parsed.appearance === "dark" ? parsed.appearance : "cover",
       visualizer: Boolean(parsed.visualizer),

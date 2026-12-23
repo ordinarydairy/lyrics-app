@@ -34,6 +34,7 @@ export function MenuNavRow({
   return (
     <div className="menu-list">
       <button type="button" className={`menu-row${on ? " is-on" : ""}`} data-nav={nav} onClick={onOpen}>
+        {on && <TickIcon />}
         <span className="menu-row-label">{label}</span>
         <span className="menu-row-meta">{meta}</span>
         <ChevronIcon />
@@ -42,7 +43,7 @@ export function MenuNavRow({
   );
 }
 
-export type MenuOption = { value: string; label: string; detail: string; muted?: boolean };
+export type MenuOption = { value: string; label: string; detail: string; muted?: boolean; font?: string };
 
 /**
  * One choice from a list. Arrow keys move the focus and Enter or Space picks, so looking through
@@ -56,6 +57,7 @@ export function MenuRadioList({
 }: {
   label: string;
   options: MenuOption[];
+  /** Empty when none of the options is in use */
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -75,7 +77,7 @@ export function MenuRadioList({
 
   return (
     <div className="menu-list" role="radiogroup" aria-label={label} onKeyDown={onKeyDown}>
-      {options.map((item) => {
+      {options.map((item, i) => {
         const on = item.value === value;
         return (
           <button
@@ -83,11 +85,13 @@ export function MenuRadioList({
             type="button"
             role="radio"
             aria-checked={on}
-            tabIndex={on ? 0 : -1}
+            tabIndex={on || (i === 0 && !options.some((other) => other.value === value)) ? 0 : -1}
             className={`menu-row${on ? " is-on" : ""}${item.muted ? " is-muted" : ""}`}
             onClick={() => onChange(item.value)}
           >
-            <span className="menu-row-label">{item.label}</span>
+            <span className="menu-row-label" style={item.font ? { fontFamily: item.font } : undefined}>
+              {item.label}
+            </span>
             <span className="menu-row-meta">{item.detail}</span>
             {on ? <TickIcon /> : <span className="menu-tick" />}
           </button>
@@ -97,7 +101,7 @@ export function MenuRadioList({
   );
 }
 
-const DEPTH = { main: 0, saved: 1, "saved-detail": 2 };
+const DEPTH = { main: 0, font: 1, saved: 1, "saved-detail": 2 };
 export type SheetPage = keyof typeof DEPTH;
 
 /**

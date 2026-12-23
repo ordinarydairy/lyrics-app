@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "./components/ui/button";
 import { AlertDialog } from "./components/ui/dialog";
 import { SegmentedControl } from "./components/ui/segmented-control";
 import { TextField } from "./components/ui/text-field";
 import {
-  applyTtmlToSong,
   archiveFromKeys,
   downloadBlob,
   expandUploadFiles,
@@ -13,17 +12,27 @@ import {
   parseTtml,
   safeFileName,
   songToLrc,
+  uploadNote,
   zipStore,
 } from "./saved-io";
 import {
   alignSavedValues,
   deleteSavedTranslationByKey,
+  hasSavedTiming,
+  languageName,
   readSavedTranslationByKey,
   writeSavedTranslationByKey,
+  rememberSavedTiming,
   savedLines,
+  savedTiming,
   savedWords,
+  songFromSaved,
+  timingName,
+  type SavedTiming,
+  type SavedTranslation,
   type SavedTranslationSummary,
 } from "./translate";
+import { isInstrumentalLyric } from "./instrumental";
 import type { Lang, LyricLine, Song } from "./types";
 
 const LANGS: { id: Lang; label: string }[] = [
@@ -177,15 +186,20 @@ export function SavedTranslationsPage({
       const files: { name: string; text: string }[] = [];
       const used = new Set<string>();
       for (const item of chosen) {
-        const song = await fetchSongLyrics(item.source, item.id);
         const saved = readSavedTranslationByKey(item.key);
+        const own = saved && hasSavedTiming(saved) ? songFromSaved({ ...saved, source: item.source, id: item.id }) : null;
+        const song = own || (await fetchSongLyrics(item.source, item.id));
         const withTranslation: Song = {
           ...song,
-          lines: song.lines.map((line, i) => ({
-            ...line,
-            original: saved?.originals?.[i] || line.original,
-            translation: saved?.lines[i] ? saved.lines[i] : null,
-          })),
+          translator: saved?.translator?.trim() || null,
+          translation_language: saved?.language || null,
+          lines: own
+            ? own.lines
+            : song.lines.map((line, i) => ({
+                ...line,
+                original: saved?.originals?.[i] || line.original,
+                translation: saved?.lines[i] ? saved.lines[i] : null,
+              })),
         };
         const base = uniqueExportBase(song.title || item.title, song.artist || item.artist, used);
         files.push({ name: `${base}.lrc`, text: songToLrc(withTranslation, "original") });
@@ -226,15 +240,7 @@ export function SavedTranslationsPage({
           : null,
       );
       onImported();
-      setNote(
-        result.failed
-          ? result.count === 1
-            ? "Uploaded 1 translation. Some songs could not be imported."
-            : `Uploaded ${result.count} translations. Some songs could not be imported.`
-          : result.count === 1
-            ? "Uploaded 1 translation."
-            : `Uploaded ${result.count} translations.`,
-      );
+      setNote(uploadNote(result));
     } catch (err) {
       setNote(
         err instanceof SyntaxError
@@ -334,7 +340,7 @@ export function SavedTranslationsPage({
                   {[
                     item.artist,
                     sourceName(item.source),
-                    `${item.lineCount} ${item.lineCount === 1 ? "line" : "lines"}`,
+                    timingName(item.timing),
                     item.language ? langName(item.language) : "",
                   ]
                     .filter(Boolean)
@@ -411,6 +417,77 @@ export function SavedTranslationsPage({
   );
 }
 
+/** A lyric field as tall as its text. Browsers without field-sizing are measured instead. */
+export function LineField({
+  label,
+  value,
+  kind,
+  index,
+  className,
+  placeholder,
+  onChange,
+  onKeyDown,
+}: {
+  label: string;
+  value: string;
+  kind: "orig" | "tr";
+  index: number;
+  className?: string;
+  placeholder?: string;
+  onChange: (value: string) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || CSS.supports("field-sizing", "content")) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  });
+  return (
+    <textarea
+      ref={ref}
+      className={className ?? `saved-field is-${kind}`}
+      aria-label={label}
+      data-kind={kind}
+      data-line={index}
+      value={value}
+      placeholder={placeholder}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={onKeyDown}
+      enterKeyHint="next"
+      dir="auto"
+      autoComplete="off"
+      spellCheck={false}
+      rows={1}
+    />
+  );
+}
+
+function lineClock(timeMs: number | null) {
+  if (timeMs == null) return "";
+  const seconds = Math.floor(Math.max(0, timeMs) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function detailFrom(item: SavedTranslationSummary, saved: SavedTranslation): SavedDetail {
+  const count = Math.max(saved.originals?.length || 0, saved.lines.length);
+  const rows = Array.from({ length: count }, (_, i) => i);
+  return {
+    key: item.key,
+    source: item.source,
+    id: item.id,
+    title: saved.title?.trim() || item.title,
+    artist: saved.artist?.trim() || item.artist,
+    language: saved.language,
+    translator: saved.translator || "",
+    originals: rows.map((i) => saved.originals?.[i] || ""),
+    translations: rows.map((i) => saved.lines[i] ?? null),
+    times: rows.map((i) => saved.times?.[i] ?? null),
+    originalsMissing: !saved.originals?.some(Boolean),
+  };
+}
+
 export function SavedTranslationDetail({
   item,
   view,
@@ -428,61 +505,78 @@ export function SavedTranslationDetail({
 }) {
   const [detail, setDetail] = useState<SavedDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  const [timing, setTiming] = useState<SavedTiming | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const ttmlRef = useRef<HTMLInputElement | null>(null);
+  const linesRef = useRef<HTMLDivElement | null>(null);
+  const lastLine = useRef(-1);
+  // The song as it was when this page opened, for Undo all.
+  const before = useRef<SavedTranslation | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     setDetail(null);
     setNote(null);
+    setChanged(false);
+    setChecking(false);
+    setTiming(null);
+    before.current = null;
+    lastLine.current = -1;
     const saved = readSavedTranslationByKey(item.key);
-    const translations = saved?.lines || [];
-    const params = new URLSearchParams({ source: item.source, id: item.id });
-    void fetch(`/api/lyrics?${params}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error("request failed");
-        return res.json() as Promise<Song>;
-      })
+    if (!saved) {
+      setLoading(false);
+      return;
+    }
+    const show = (row: SavedTranslation) => {
+      setTiming(savedTiming(row));
+      before.current ??= row;
+    };
+    if (hasSavedTiming(saved)) {
+      // The saved lines and times are what the player uses, so nothing from a library replaces them.
+      setDetail(detailFrom(item, saved));
+      show(saved);
+      setLoading(false);
+      if (savedTiming(saved).kind === "word" || item.source === "upload" || item.source === "sample") return;
+      setChecking(true);
+      void fetchSongLyrics(item.source, item.id)
+        .then((song) => {
+          rememberSavedTiming(item.key, song);
+          const next = readSavedTranslationByKey(item.key);
+          if (!cancelled && next) setTiming(savedTiming(next));
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setChecking(false);
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+    // Older saves have only the translation. The library fills in the lyrics and times once.
+    setLoading(true);
+    void fetchSongLyrics(item.source, item.id)
       .then((song) => {
         if (cancelled) return;
-        const times = song.lines.map((line) => line.time_ms);
-        const originals = saved?.originals?.length
-          ? alignSavedValues(song, saved.times, saved.originals, (i) => song.lines[i]?.original || "")
-          : song.lines.map((line) => line.original);
-        const next = alignSavedValues(song, saved?.times, translations, (i) => translations[i] ?? null);
         const loaded: SavedDetail = {
-          key: item.key,
-          source: item.source,
-          id: item.id,
-          title: song.title || item.title,
-          artist: song.artist || item.artist,
-          language: saved?.language || item.language,
-          translator: saved?.translator || "",
-          originals,
-          translations: next,
-          times,
+          ...detailFrom(item, saved),
+          originals: saved.originals?.length
+            ? alignSavedValues(song, saved.times, saved.originals, (i) => song.lines[i]?.original || "")
+            : song.lines.map((line) => line.original),
+          translations: alignSavedValues(song, saved.times, saved.lines, (i) => saved.lines[i] ?? null),
+          times: song.lines.map((line) => line.time_ms),
           originalsMissing: false,
         };
-        persistDetail(loaded, song);
         setDetail(loaded);
+        persistDetail(loaded, song.lines, song);
+        show(readSavedTranslationByKey(item.key) || saved);
       })
       .catch(() => {
         if (cancelled) return;
-        setDetail({
-          key: item.key,
-          source: item.source,
-          id: item.id,
-          title: item.title,
-          artist: item.artist,
-          language: saved?.language || item.language,
-          translator: saved?.translator || "",
-          originals: saved?.originals?.length ? saved.originals : translations.map(() => ""),
-          translations,
-          times: saved?.times || translations.map(() => null),
-          originalsMissing: !saved?.originals?.length,
-        });
+        setDetail(detailFrom(item, saved));
+        show(saved);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -492,10 +586,10 @@ export function SavedTranslationDetail({
     };
   }, [item]);
 
-  function persistDetail(next: SavedDetail, song?: Song) {
+  /** Word times come from `timed` first, then from what was saved. A line whose text changed loses its own. */
+  function persistDetail(next: SavedDetail, timed: LyricLine[] = [], song?: Song) {
     const prev = readSavedTranslationByKey(next.key);
-    const timed: LyricLine[] = [...(prev ? savedLines(prev) : []), ...(song?.lines || [])];
-    writeSavedTranslationByKey(next.key, {
+    const row: SavedTranslation = {
       lines: next.translations,
       language: next.language,
       translator: next.translator.trim() || null,
@@ -506,19 +600,32 @@ export function SavedTranslationDetail({
       track_id: prev?.track_id ?? null,
       originals: next.originals,
       times: next.times,
-      words: savedWords(next.originals, next.times, timed),
+      words: savedWords(next.originals, next.times, [...timed, ...(prev ? savedLines(prev) : [])]),
       duration_secs: prev?.duration_secs ?? song?.duration_secs ?? null,
       album: prev?.album || song?.album || null,
       cover_url: prev?.cover_url || song?.cover_url || null,
-    });
+    };
+    writeSavedTranslationByKey(next.key, row);
+    setTiming(savedTiming(row));
     onEdited(next.source, next.id);
   }
 
-  function updateDetail(patch: Partial<SavedDetail>) {
+  function updateDetail(patch: Partial<SavedDetail>, timed: LyricLine[] = []) {
     if (!detail) return;
     const next = { ...detail, ...patch };
     setDetail(next);
-    persistDetail(next);
+    setChanged(true);
+    persistDetail(next, timed);
+  }
+
+  function undoChanges() {
+    const row = before.current;
+    if (!row) return;
+    const next = detailFrom(item, row);
+    setDetail(next);
+    setChanged(false);
+    persistDetail(next, savedLines(row));
+    setNote("Your changes since opening this song were undone.");
   }
 
   function editTranslation(index: number, text: string) {
@@ -535,24 +642,51 @@ export function SavedTranslationDetail({
     });
   }
 
+  function focusLine(kind: string, index: number) {
+    const field = linesRef.current?.querySelector<HTMLTextAreaElement>(`[data-kind="${kind}"][data-line="${index}"]`);
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: "center" });
+  }
+
+  /** Enter goes to the same field on the next line. Shift and Enter still breaks a line, and so does choosing a word in an IME. */
+  function onFieldKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    const { kind = "tr", line = "0" } = event.currentTarget.dataset;
+    focusLine(kind, Number(line) + 1);
+  }
+
   async function uploadTtml(fileList: FileList | null) {
     const file = fileList?.[0];
     if (!file || !detail) return;
     try {
       const parsed = parseTtml(await file.text());
-      const applied = applyTtmlToSong(
-        { lines: detail.originals.map((original, i) => ({ original, time_ms: detail.times[i] ?? null })) },
-        parsed,
-      );
-      if (!applied.translations.some(Boolean)) {
-        throw new Error("That TTML file did not match these lines by timestamp.");
+      const translated = parsed.lines.some((line) => line.translation);
+      const worded = parsed.lines.some((line) => line.words?.length);
+      if (translated && parsed.lines.some((line) => line.time_ms != null)) {
+        updateDetail(
+          {
+            originals: parsed.lines.map((line) => line.original),
+            translations: parsed.lines.map((line) => line.translation),
+            times: parsed.lines.map((line) => line.time_ms),
+            language: parsed.language || detail.language,
+            translator: parsed.translator || detail.translator,
+            originalsMissing: false,
+          },
+          parsed.lines,
+        );
+        setNote(`Replaced the lines with ${file.name}.`);
+      } else if (worded && savedWords(detail.originals, detail.times, parsed.lines)) {
+        updateDetail({}, parsed.lines);
+        setNote(`Added word timing from ${file.name}. The translation was not changed.`);
+      } else {
+        throw new Error(
+          translated || worded
+            ? "That TTML file's times do not match this song."
+            : "That TTML file has no translation or word timing.",
+        );
       }
-      updateDetail({
-        translations: applied.translations,
-        originals: applied.originals,
-        language: applied.language || detail.language,
-      });
-      setNote("Matched the TTML lines by timestamp.");
     } catch (err) {
       setNote(err instanceof Error ? err.message : "That TTML file could not be read.");
     } finally {
@@ -563,54 +697,60 @@ export function SavedTranslationDetail({
   if (loading) return <p className="menu-note">Loading translation</p>;
   if (!detail) return <p className="menu-note">This saved translation could not be opened.</p>;
 
-  const count = Math.max(detail.originals.length, detail.translations.length);
-  const languageValue = LANGS.some((item) => item.id === detail.language) ? (detail.language as Lang) : "en";
+  const known = LANGS.some((row) => row.id === detail.language);
+  const sung = detail.originals.map((text, i) =>
+    detail.originalsMissing ? Boolean(detail.translations[i]) : Boolean(text.trim()) && !isInstrumentalLyric(text),
+  );
+  const total = sung.filter(Boolean).length;
+  const missing = sung.flatMap((needed, i) => (needed && !detail.translations[i] ? [i] : []));
+  const partial = timing?.kind === "word" && timing.timed < timing.sung;
 
   return (
     <div className="saved-detail">
-      <Button variant="secondary" onClick={onOpenLyrics}>
-        Open in player
-      </Button>
-      <div className="saved-detail-lang">
+      <div className="saved-status">
+        <div className={`saved-timing${timing?.kind === "word" ? " is-word" : ""}`} role="status">
+          <span>{timingName(timing?.kind ?? "none")}</span>
+          <span className="saved-timing-meta">
+            {checking
+              ? "Checking for word timing"
+              : timing?.kind === "word"
+                ? partial
+                  ? `${timing.timed} of ${timing.sung} lines`
+                  : "Every line"
+                : timing?.kind === "line"
+                  ? "No word timing"
+                  : "Lines will not follow the song"}
+          </span>
+        </div>
+        <Button variant="primary" onClick={onOpenLyrics}>
+          Open in player
+        </Button>
+      </div>
+      <div className="saved-fields">
         <label className="saved-lang-field">
-          <span className="sr-only">Translation language</span>
+          <span>Language</span>
           <select
-            aria-label="Translation language"
-            value={languageValue}
-            onChange={(event) => updateDetail({ language: event.target.value })}
+            value={detail.language || ""}
+            onChange={(event) => updateDetail({ language: event.target.value || null })}
           >
-            {LANGS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
+            {!known && <option value={detail.language || ""}>{detail.language ? languageName(detail.language) : "Not set"}</option>}
+            {LANGS.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.label}
               </option>
             ))}
           </select>
         </label>
-        <Button variant="secondary" size="sm" onClick={() => ttmlRef.current?.click()}>
-          Upload TTML
-        </Button>
-        <input
-          ref={ttmlRef}
-          className="sr-only"
-          type="file"
-          accept=".ttml,.xml,application/xml,text/xml"
-          onChange={(event) => void uploadTtml(event.target.files)}
+        <TextField
+          label="Translator credit"
+          value={detail.translator}
+          onChange={(event) => updateDetail({ translator: event.target.value })}
+          placeholder="Not credited"
+          autoComplete="off"
         />
       </div>
-      <TextField
-        label="Translator credit"
-        optional
-        value={detail.translator}
-        onChange={(event) => updateDetail({ translator: event.target.value })}
-        placeholder="Name or credit"
-      />
       {detail.originalsMissing && (
         <p className="menu-note">Original lyrics could not be loaded. You can still edit the saved lines.</p>
-      )}
-      {note && (
-        <p className="menu-note" role="status">
-          {note}
-        </p>
       )}
       <SegmentedControl
         aria-label="Translation view"
@@ -619,41 +759,88 @@ export function SavedTranslationDetail({
         value={view}
         onChange={(value) => onViewChange(value as SavedView)}
         options={[
-          { value: "overlap", label: "Overlapping" },
+          { value: "overlap", label: "Stacked" },
           { value: "side", label: "Side by side" },
         ]}
       />
-      <div className={`saved-pairs${view === "side" ? " is-side" : ""}`}>
-        {Array.from({ length: count }, (_, i) => (
+      <div className="saved-progress">
+        <p>
+          {missing.length ? `${total - missing.length} of ${total} lines translated` : "Every line is translated"}
+          <span>{changed ? "Changes saved" : "Changes save as you type"}</span>
+        </p>
+        {missing.length > 0 && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              const next = missing.find((i) => i > lastLine.current) ?? missing[0];
+              lastLine.current = next;
+              focusLine("tr", next);
+            }}
+          >
+            Next empty
+          </Button>
+        )}
+        {changed && (
+          <Button variant="ghost" onClick={undoChanges}>
+            Undo all
+          </Button>
+        )}
+      </div>
+      {note && (
+        <p className="menu-note" role="status">
+          {note}
+        </p>
+      )}
+      <div
+        ref={linesRef}
+        className={`saved-pairs${view === "side" ? " is-side" : ""}`}
+        onFocus={(event) => {
+          const { line } = (event.target as HTMLElement).dataset;
+          if (line != null) lastLine.current = Number(line);
+        }}
+      >
+        {detail.originals.map((original, i) => (
           <div key={i} className="saved-pair">
-            <label className="line-edit saved-orig-edit">
-              <span className="sr-only">{`Original for line ${i + 1}`}</span>
-              <textarea
-                value={detail.originals[i] || ""}
-                onChange={(e) => editOriginal(i, e.target.value)}
-                dir="auto"
-                autoComplete="off"
-                spellCheck={false}
-                rows={view === "side" ? 3 : 2}
-              />
-            </label>
-            <label className="line-edit">
-              <span className="sr-only">{`Translation for line ${i + 1}`}</span>
-              <textarea
-                value={detail.translations[i] || ""}
-                onChange={(e) => editTranslation(i, e.target.value)}
-                dir="auto"
-                autoComplete="off"
-                spellCheck={false}
-                rows={view === "side" ? 3 : 2}
-              />
-            </label>
+            <span className="saved-time" aria-hidden="true">
+              {lineClock(detail.times[i])}
+            </span>
+            <LineField
+              kind="orig"
+              index={i}
+              label={`Original for line ${i + 1}`}
+              value={original}
+              onChange={(text) => editOriginal(i, text)}
+              onKeyDown={onFieldKey}
+            />
+            <LineField
+              kind="tr"
+              index={i}
+              label={`Translation for line ${i + 1}`}
+              value={detail.translations[i] || ""}
+              placeholder={sung[i] ? "Add a translation" : undefined}
+              onChange={(text) => editTranslation(i, text)}
+              onKeyDown={onFieldKey}
+            />
           </div>
         ))}
       </div>
-      <Button variant="destructive" onClick={() => setConfirmDelete(true)}>
-        Delete translation
-      </Button>
+      <div className="saved-end">
+        <Button variant="secondary" onClick={() => ttmlRef.current?.click()}>
+          Replace from TTML
+        </Button>
+        <Button variant="destructive" onClick={() => setConfirmDelete(true)}>
+          Delete translation
+        </Button>
+        <input
+          ref={ttmlRef}
+          className="sr-only"
+          type="file"
+          tabIndex={-1}
+          aria-label="Replace from TTML"
+          accept=".ttml,.xml,application/xml,text/xml"
+          onChange={(event) => void uploadTtml(event.target.files)}
+        />
+      </div>
       <AlertDialog
         contained
         open={confirmDelete}

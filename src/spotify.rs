@@ -125,12 +125,17 @@ async fn read_now() -> Result<NowPlaying> {
         r#"tell application "Spotify"
   set playerState to player state as string
   set pos to player position
-  set trackName to name of current track
-  set trackArtist to artist of current track
-  set trackAlbum to album of current track
-  set trackDur to duration of current track
-  set trackId to id of current track
-  set art to artwork url of current track
+  -- These are separate reads, so read again if the song changed in between
+  repeat 3 times
+    set trackId to id of current track
+    set trackName to name of current track
+    set trackArtist to artist of current track
+    set trackAlbum to album of current track
+    set trackDur to duration of current track
+    set art to artwork url of current track
+    if (id of current track) is trackId then exit repeat
+    set pos to player position
+  end repeat
   return playerState & "{sep}" & pos & "{sep}" & trackName & "{sep}" & trackArtist & "{sep}" & trackAlbum & "{sep}" & trackDur & "{sep}" & trackId & "{sep}" & art
 end tell"#,
         sep = SEP

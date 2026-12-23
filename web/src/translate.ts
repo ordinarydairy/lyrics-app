@@ -45,7 +45,11 @@ export type SavedTranslationSummary = {
   artist: string;
   language: string | null;
   lineCount: number;
+  timing: SavedTiming["kind"];
 };
+
+/** How closely a saved song can be followed. `sung` leaves out blank and instrumental lines. */
+export type SavedTiming = { kind: "word" | "line" | "none"; timed: number; sung: number };
 
 export type MatchContext = {
   title?: string | null;
@@ -68,6 +72,7 @@ export function findSavedTranslationForSong(song: {
   track_id?: string | null;
 }): SavedTranslation | null {
   if (song.track_id) {
+    if (usesLibrary(song.track_id)) return null;
     const override = readSavedOverride(song.track_id);
     if (override) return override;
   }
@@ -133,9 +138,32 @@ export function savedWords(originals: string[], times: (number | null)[], from: 
       if (line.key !== key || Math.abs(line.at - at) > 1500) continue;
       if (!best || Math.abs(line.at - at) < Math.abs(best.at - at)) best = line;
     }
-    return best ? best.words.map((word) => [word.time_ms, word.duration_ms, word.text]) : null;
+    if (!best) return null;
+    // The words move with their line, so they start when the saved line does.
+    const shift = at - best.at;
+    return best.words.map((word) => [Math.max(0, word.time_ms + shift), word.duration_ms, word.text]);
   });
   return words.some(Boolean) ? words : undefined;
+}
+
+export function savedTiming(saved: SavedTranslation): SavedTiming {
+  const sung = (saved.originals || []).filter((text) => text.trim() && !isInstrumentalLyric(text)).length;
+  const timed = (saved.words || []).filter((words) => words?.length).length;
+  const kind = timed ? "word" : saved.times?.some((time) => time != null) ? "line" : "none";
+  return { kind, timed, sung };
+}
+
+/** The English name of a language code, or the code itself when it has none. */
+export function languageName(code: string) {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "language" }).of(code) || code;
+  } catch {
+    return code;
+  }
+}
+
+export function timingName(kind: SavedTiming["kind"]) {
+  return kind === "word" ? "Word timing" : kind === "line" ? "Line timing" : "No timing";
 }
 
 export function savedLines(saved: SavedTranslation): LyricLine[] {
@@ -185,9 +213,16 @@ export function rememberSavedMeta(key: string, title: string, artist: string, so
 /** Saves the song's translation and returns the key it is stored under. */
 export function writeSavedTranslation(song: Song, language: string | null, trackId?: string | null) {
   const inUse = song.saved_key ? withKeyIds(song.saved_key, readSavedTranslationByKey(song.saved_key)) : null;
-  const prev = inUse || findSavedTranslationForSong(song) || readSavedTranslation(song);
-  const source = prev?.source || song.source;
-  const id = prev?.id || song.id;
+  const prev = inUse;
+  let source = prev?.source || song.source;
+  let id = prev?.id || song.id;
+  if (!prev && readSavedTranslation(song)?.lines.some(Boolean)) {
+    // Library lyrics are on screen while a saved version exists. Keep that one, and save this beside it.
+    source = "upload";
+    const base = `${song.source}-${song.id}`;
+    id = base;
+    for (let n = 2; readSavedTranslation({ source, id }); n += 1) id = `${base}-${n}`;
+  }
   const payload: SavedTranslation = {
     lines: song.lines.map((line) => line.translation),
     language: prev?.language || language,
@@ -239,6 +274,34 @@ export function deleteSavedTranslationByKey(key: string) {
 export function writeSavedOverride(trackId: string, key: string) {
   if (!trackId || !key) return;
   localStorage.setItem(`${OVERRIDE_PREFIX}${trackId}`, key);
+}
+
+/**
+ * Remembers what is saved for a song before it is edited. The function it returns puts that back,
+ * and removes the save the edit made, if it made one.
+ */
+export function savedCheckpoint(key: string | null | undefined, trackId: string | null) {
+  const row = key ? localStorage.getItem(key) : null;
+  const override = `${OVERRIDE_PREFIX}${trackId}`;
+  const choice = trackId ? localStorage.getItem(override) : null;
+  return (made: string | null | undefined) => {
+    if (made && made !== key) deleteSavedTranslationByKey(made);
+    if (key && row) localStorage.setItem(key, row);
+    if (!trackId) return;
+    if (choice) localStorage.setItem(override, choice);
+    else localStorage.removeItem(override);
+  };
+}
+
+const LIBRARY = "library";
+
+/** Shows library lyrics for this track, although saved ones exist. */
+export function chooseLibrary(trackId: string) {
+  localStorage.setItem(`${OVERRIDE_PREFIX}${trackId}`, LIBRARY);
+}
+
+export function usesLibrary(trackId: string) {
+  return localStorage.getItem(`${OVERRIDE_PREFIX}${trackId}`) === LIBRARY;
 }
 
 export function clearSavedOverride(trackId: string | null | undefined) {
@@ -336,6 +399,7 @@ export function listSavedTranslations(): SavedTranslationSummary[] {
       artist: parsed.artist?.trim() || "",
       language: parsed.language,
       lineCount: parsed.lines.filter(Boolean).length,
+      timing: savedTiming(parsed).kind,
     }))
     .filter((row) => row.lineCount && row.source && row.id)
     .sort((a, b) => a.title.localeCompare(b.title) || a.artist.localeCompare(b.artist));
@@ -431,8 +495,33 @@ export function songForLanguage(song: Song, lang: string): Song {
   };
 }
 
+/** True when a saved song has its own lyrics and line times, so it needs nothing from a library. */
+export function hasSavedTiming(saved: SavedTranslation) {
+  return Boolean(saved.originals?.some(Boolean) && saved.times?.some((time) => time != null));
+}
+
+/**
+ * Puts a saved translation on a song. The saved lines and times win when there are any; the song
+ * then only adds word times the save lacks. Older saves without times go on the song's own lines.
+ */
 export function applySavedTranslation(song: Song, saved = findSavedTranslationForSong(song)): Song {
   if (!saved) return song;
+  const own = hasSavedTiming(saved) ? songFromSaved(saved, song) : null;
+  if (own) {
+    const extra = savedWords(own.lines.map((line) => line.original), own.lines.map((line) => line.time_ms), song.lines);
+    const lines = own.lines.map((line, i) =>
+      line.words?.length
+        ? line
+        : { ...line, words: extra?.[i]?.map(([time_ms, duration_ms, text]) => ({ time_ms, duration_ms, text })) },
+    );
+    return {
+      ...own,
+      album_id: song.album_id,
+      artist_id: song.artist_id,
+      word_synced: lines.some((line) => line.words?.length),
+      lines,
+    };
+  }
   const canIndex = saved.lines.length === song.lines.length;
   if (!saved.times?.length && !canIndex) return song;
   const translations = alignSavedValues(song, saved.times, saved.lines, (i) => saved.lines[i] ?? null);

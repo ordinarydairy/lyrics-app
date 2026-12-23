@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Button } from "./components/ui/button";
 import { Dialog } from "./components/ui/dialog";
 import { EmptyState } from "./components/ui/empty-state";
@@ -10,7 +10,11 @@ import {
   applyMatchedLines,
   applySavedTranslation,
   songForLanguage,
+  chooseLibrary,
   clearSavedOverride,
+  hasSavedTiming,
+  savedCheckpoint,
+  usesLibrary,
   findSavedTranslationForSong,
   listSavedTranslations,
   completeMatchedLines,
@@ -26,9 +30,12 @@ import {
   writeGeminiKey,
   writeSavedOverride,
   writeSavedTranslation,
+  languageName,
+  timingName,
   type SavedTranslationSummary,
 } from "./translate";
 import {
+  LineField,
   SavedTranslationDetail,
   SavedTranslationsPage,
   searchSaved,
@@ -49,6 +56,7 @@ import {
   type Appearance,
   type Prefs,
 } from "./prefs";
+import { FONT_GROUPS, availableFonts, fontInfo, fontStack, type LyricFont } from "./fonts";
 import { MenuRadioList, MenuNavRow, useSheetPages } from "./Menu";
 import { Visualizer } from "./Visualizer";
 import { Switch } from "./components/ui/switch";
@@ -73,13 +81,20 @@ const SOURCES: { id: string; label: string }[] = [
 ];
 
 function langName(code: string) {
-  return LANGS.find((l) => l.id === code)?.label || (code === "und" ? "another language" : code);
+  return LANGS.find((l) => l.id === code)?.label || (code === "und" ? "another language" : languageName(code));
 }
 
 function sourceName(source: string) {
   if (source === "upload") return "Upload";
   return SOURCES.find((item) => item.id === source)?.label || source;
 }
+
+/** Which song was asked for. The title counts too, in case Spotify answered with a new id and an old title. */
+function trackKey(now: NowPlaying) {
+  return [now.track_id, now.title, now.artist].join("\n");
+}
+
+const RETRY_MS = 1500;
 
 function savedMatchesNow(
   saved: { title?: string | null; artist?: string | null },
@@ -294,14 +309,6 @@ function PencilIcon() {
   );
 }
 
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12.5 9.5 17 19 7" />
-    </svg>
-  );
-}
-
 function MoreIcon() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
@@ -318,6 +325,15 @@ function ShareIcon() {
       <path d="M12 14.5V4.8" />
       <path d="M8.4 8.2 12 4.6l3.6 3.6" />
       <path d="M6.2 12.2v5.2A1.8 1.8 0 0 0 8 19.2h8a1.8 1.8 0 0 0 1.8-1.8v-5.2" />
+    </svg>
+  );
+}
+
+function ReloadIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19.2 12a7.2 7.2 0 1 1-2.1-5.1l2.1 2.1" />
+      <path d="M19.2 4.6V9h-4.4" />
     </svg>
   );
 }
@@ -495,7 +511,7 @@ function SavedLyricsMenu({
                     on ? "In use" : "",
                     item.artist,
                     sourceName(item.source),
-                    `${item.lineCount} ${item.lineCount === 1 ? "line" : "lines"}`,
+                    timingName(item.timing),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -512,6 +528,46 @@ function SavedLyricsMenu({
         </p>
       )}
     </div>
+  );
+}
+
+/** Every font is written in itself, under a line of the song in the one that is picked. */
+function FontMenu({
+  value,
+  line,
+  onChange,
+}: {
+  value: LyricFont;
+  line: LyricLine | null;
+  onChange: (font: LyricFont) => void;
+}) {
+  const [fonts] = useState(availableFonts);
+  const sung = line && !isInstrumentalLyric(line.original) ? line : null;
+  return (
+    <>
+      <div className="font-preview" aria-hidden="true">
+        <p dir="auto">{sung?.original || "Lyrics look like this"}</p>
+        <p dir="auto">{sung ? sung.translation : "Translations look like this"}</p>
+      </div>
+      {FONT_GROUPS.map((group) => (
+        <section key={group} className="menu-block font-list">
+          <h2>{group}</h2>
+          <MenuRadioList
+            label={group}
+            value={value}
+            onChange={(font) => onChange(font as LyricFont)}
+            options={fonts
+              .filter((font) => font.group === group)
+              .map((font) => ({
+                value: font.id,
+                label: font.name,
+                detail: font.id === "sans" ? "Default" : "",
+                font: fontStack(font.id as LyricFont),
+              }))}
+          />
+        </section>
+      ))}
+    </>
   );
 }
 
@@ -538,6 +594,13 @@ export function App() {
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [matchNote, setMatchNote] = useState<string | null>(null);
   const [matching, setMatching] = useState(false);
+  // The track being edited. Spotify may move on to another one while the listener types.
+  const [editTrack, setEditTrack] = useState<string | null>(null);
+  const [editChanged, setEditChanged] = useState(false);
+  const editStart = useRef<{ song: Song; restore: (made: string | null | undefined) => void } | null>(null);
+  const editLineAt = useRef(-1);
+  const editToggle = useRef<HTMLButtonElement | null>(null);
+  const wasEditing = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [optionsPage, setOptionsPage] = useState<"main" | "saved">("main");
@@ -548,7 +611,7 @@ export function App() {
   const [shareNote, setShareNote] = useState<string | null>(null);
   const coverTheme = useRef<PlayerTheme>(FALLBACK);
   const [savedTranslations, setSavedTranslations] = useState<SavedTranslationSummary[]>([]);
-  const [settingsPage, setSettingsPage] = useState<"main" | "saved" | "saved-detail">("main");
+  const [settingsPage, setSettingsPage] = useState<"main" | "font" | "saved" | "saved-detail">("main");
   const [savedItem, setSavedItem] = useState<SavedTranslationSummary | null>(null);
   const [savedView, setSavedView] = useState<SavedView>(() => readSavedView());
   const [geminiKey, setGeminiKey] = useState(() => readGeminiKey());
@@ -625,8 +688,9 @@ export function App() {
           return Math.abs(prev - next.position_secs) > 0.45 ? next.position_secs : prev;
         });
         if (next.duration_secs) setAudioDuration(next.duration_secs);
-        if (next.track_id && next.title && next.track_id !== loadingTrack.current) {
-          loadingTrack.current = next.track_id;
+        // An open editor keeps its song. The next reading after it closes loads the new one.
+        if (next.track_id && next.title && !editRef.current && trackKey(next) !== loadingTrack.current) {
+          loadingTrack.current = trackKey(next);
           const source = readSongSource(next.track_id);
           setPreferredSource(source);
           sourceRef.current = source;
@@ -674,7 +738,8 @@ export function App() {
     return () => cancelAnimationFrame(frame);
   }, [playing, local, playDur]);
 
-  const following = Boolean(song) && (Boolean(live?.track_id) || hasTiming);
+  const elsewhere = editLyrics && Boolean(live?.track_id) && live?.track_id !== editTrack;
+  const following = Boolean(song) && !elsewhere && (Boolean(live?.track_id) || hasTiming);
   const lyricPosition = following ? position : 0;
   const lyricMs = lyricPosition * 1000 - offsetMs;
 
@@ -702,7 +767,7 @@ export function App() {
   }, [currentLine, followLyrics, editLyrics]);
 
   useEffect(() => {
-    const cover = live?.cover_url || song?.cover_url || null;
+    const cover = (elsewhere ? null : live?.cover_url) || song?.cover_url || null;
     let cancelled = false;
     void themeFromCover(cover).then((theme) => {
       if (cancelled) return;
@@ -712,7 +777,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [song?.cover_url, live?.cover_url]);
+  }, [song?.cover_url, live?.cover_url, elsewhere]);
 
   useEffect(() => {
     applyLook(prefs.appearance, coverTheme.current);
@@ -789,6 +854,14 @@ export function App() {
     setSourceTimings([]);
   }, [now?.track_id]);
 
+  // The fields change how tall the lines are, so the place in the song is kept by hand.
+  useLayoutEffect(() => {
+    if (editLyrics === wasEditing.current) return;
+    wasEditing.current = editLyrics;
+    editToggle.current?.focus({ preventScroll: true });
+    if (currentLine >= 0) lineRefs.current[currentLine]?.scrollIntoView({ block: "center" });
+  }, [editLyrics]);
+
   function currentLineInView() {
     const work = workRef.current;
     const el = currentLine >= 0 ? lineRefs.current[currentLine] : null;
@@ -833,7 +906,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [currentLine]);
 
-  async function loadSpotifyTrack(next: NowPlaying, source = sourceRef.current) {
+  async function loadSpotifyTrack(next: NowPlaying, source = sourceRef.current, { fresh = false, retry = true } = {}) {
     if (!next.title) return;
     const seq = ++loadSeq.current;
     setLoading(true);
@@ -852,6 +925,13 @@ export function App() {
         artist: next.artist,
         track_id: next.track_id,
       });
+      const own = saved && hasSavedTiming(saved) ? songFromSaved(saved, next) : null;
+      if (saved && own) {
+        if (savedMatchesNow(saved, next)) rememberSavedTrack(saved, next.track_id);
+        showLoaded(songForLanguage(own, langRef.current));
+        if (fresh || !own.word_synced) void addWordTimes(seq, own, next, params);
+        return;
+      }
       let fetched: Song | null = null;
       if (saved?.source === "upload") {
         fetched = songFromSaved(saved, next);
@@ -889,15 +969,15 @@ export function App() {
       if (!songNext.duration_secs && next.duration_secs) songNext.duration_secs = next.duration_secs;
       if (!songNext.album && next.album) songNext.album = next.album;
       if (savedFits && songNext.saved_key) rememberSavedTiming(songNext.saved_key, { ...fetched, ...songMeta(songNext) });
-      setSong(songNext);
-      setEditLyrics(false);
-      editRef.current = false;
-      setPasteText("");
-      setPasteError(null);
-      setMatchNote(null);
-      resumeFollow();
+      showLoaded(songNext);
     } catch {
       if (seq !== loadSeq.current) return;
+      if (retry) {
+        // Libraries drop a request now and then. Try once more before saying so.
+        await new Promise((done) => window.setTimeout(done, RETRY_MS));
+        if (seq === loadSeq.current) void loadSpotifyTrack(next, source, { fresh, retry: false });
+        return;
+      }
       setError(
         source && source !== "auto"
           ? `Lyrics could not be loaded from ${sourceName(source)}.`
@@ -905,6 +985,67 @@ export function App() {
       );
     } finally {
       if (seq === loadSeq.current) setLoading(false);
+    }
+  }
+
+  /** Drops what is loading, reads the song from Spotify again and looks its lyrics up from the start. */
+  async function reloadLyrics() {
+    const seq = ++loadSeq.current;
+    setOptionsOpen(false);
+    setError(null);
+    setLoading(true);
+    let current = nowRef.current;
+    try {
+      const next = await api<NowPlaying>("/api/now", undefined, 8000);
+      if (seq !== loadSeq.current) return;
+      if (next.track_id && next.title) {
+        current = next;
+        takeSpotify(next);
+      }
+    } catch {
+      // The last answer from Spotify will do.
+    }
+    if (seq !== loadSeq.current) return;
+    if (!current?.track_id || !current.title) {
+      setLoading(false);
+      return;
+    }
+    loadingTrack.current = trackKey(current);
+    const source = readSongSource(current.track_id);
+    setPreferredSource(source);
+    sourceRef.current = source;
+    void loadSpotifyTrack(current, source, { fresh: true });
+  }
+
+  function showLoaded(next: Song) {
+    setSong(next);
+    setEditLyrics(false);
+    editRef.current = false;
+    setPasteText("");
+    setPasteError(null);
+    setMatchNote(null);
+    resumeFollow();
+  }
+
+  /** Looks for word times that fit saved lines. The saved lyrics are already on screen and keep their line times. */
+  async function addWordTimes(seq: number, own: Song, next: NowPlaying, params: URLSearchParams) {
+    const key = own.saved_key;
+    if (!key) return;
+    try {
+      const fetched = await api<Song>(`/api/lyrics?${params}`, undefined, 30000);
+      const fits = savedMatchesNow(own, next);
+      rememberSavedTiming(key, {
+        ...fetched,
+        duration_secs: fits ? next.duration_secs : null,
+        album: fits ? next.album : "",
+        cover_url: fits ? next.cover_url : null,
+      });
+      const saved = readSavedTranslationByKey(key);
+      if (seq !== loadSeq.current || editRef.current || !saved?.words) return;
+      const timed = songFromSaved({ ...saved, source: own.source, id: own.id }, next);
+      if (timed) setSong(songForLanguage(timed, langRef.current));
+    } catch {
+      // Line times are enough to follow the song.
     }
   }
 
@@ -1054,7 +1195,7 @@ export function App() {
     if (!song || !keys.includes(song.saved_key || translationKey(song))) return;
     const current = nowRef.current;
     if (current?.track_id) {
-      loadingTrack.current = current.track_id;
+      loadingTrack.current = trackKey(current);
       void loadSpotifyTrack(current, readSongSource(current.track_id));
     } else {
       setSong({ ...song, saved_key: null });
@@ -1076,11 +1217,90 @@ export function App() {
     setOnboarded(true);
   }
 
+  function startEdit() {
+    if (!song) return;
+    const track = solo ? null : loadingTrack.current.split("\n")[0] || null;
+    editStart.current = { song, restore: savedCheckpoint(song.saved_key, track) };
+    editLineAt.current = -1;
+    // A saved translation that is hidden for its language must not be written over. This one is saved beside it.
+    if (song.saved_key && song.translation_kind !== "human" && readSavedTranslationByKey(song.saved_key)?.lines.some(Boolean)) {
+      setSong({ ...song, saved_key: null });
+    }
+    setEditTrack(track);
+    setEditChanged(false);
+    setPasteError(null);
+    setMatchNote(null);
+    setEditMode("lines");
+    pauseFollow();
+    editRef.current = true;
+    setEditLyrics(true);
+    setShowTranslation(true);
+  }
+
+  function finishEdit() {
+    setPasteError(null);
+    if (!editChanged && editStart.current) setSong(editStart.current.song);
+    setEditLyrics(false);
+    editRef.current = false;
+    resumeFollow();
+  }
+
+  function undoEdits() {
+    const start = editStart.current;
+    if (!start) return;
+    start.restore(song?.saved_key);
+    const { song: was } = start;
+    setSong(was.saved_key && was.translation_kind !== "human" ? { ...was, saved_key: null } : was);
+    setSavedTranslations(listSavedTranslations());
+    setEditChanged(false);
+    setMatchNote("Your changes were undone.");
+  }
+
+  function focusField(field: HTMLTextAreaElement | undefined) {
+    if (!field) return;
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: "center" });
+  }
+
+  function editFields() {
+    return Array.from(workRef.current?.querySelectorAll<HTMLTextAreaElement>(".line-field") || []);
+  }
+
+  /** Enter goes to the next line. Shift and Enter still breaks a line, and so does choosing a word in an IME. */
+  function onEditKey(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    const fields = editFields();
+    focusField(fields[fields.indexOf(event.currentTarget) + 1]);
+  }
+
+  function nextEmpty() {
+    const empty = editFields().filter((field) => !field.value.trim());
+    focusField(empty.find((field) => Number(field.dataset.line) > editLineAt.current) ?? empty[0]);
+  }
+
+  /** Plays the line being translated from its start, or the current line when none has been touched. */
+  function replayLine() {
+    const time = (song?.lines[editLineAt.current] ?? lyricLines[currentLine])?.time_ms;
+    if (time == null) return;
+    const secs = Math.max(0, (time + offsetMs) / 1000);
+    if (local) {
+      moveLocal(secs, true);
+      return;
+    }
+    seek(secs);
+    if (!playing) void togglePlay();
+  }
+
   function keepTranslation(next: Song) {
-    const key = writeSavedTranslation(next, lang, soloRef.current ? null : nowRef.current?.track_id);
-    setSong({ ...next, saved_key: key });
+    const track = editTrack;
+    const key = writeSavedTranslation(next, lang, track);
+    if (track && !next.saved_key) writeSavedOverride(track, key);
+    const credit = readSavedTranslationByKey(key)?.translator?.trim();
+    setSong({ ...next, saved_key: key, translator: next.translation_kind === "human" ? credit || "Your translation" : null });
     setSavedTranslations(listSavedTranslations());
     setShowTranslation(true);
+    setEditChanged(true);
   }
 
   function editLine(index: number, text: string) {
@@ -1109,6 +1329,7 @@ export function App() {
           api_key: geminiKey || undefined,
         }),
       });
+      if (!editRef.current) return;
       const filled = completeMatchedLines(song.lines, pasteText, remote.lines, {
         title: song.title,
         artist: song.artist,
@@ -1118,6 +1339,7 @@ export function App() {
       setMatchNote(`Matched ${matched} of ${song.lines.length} lines. Edit any line that landed in the wrong place.`);
       setEditMode("lines");
     } catch {
+      if (!editRef.current) return;
       const result = matchPastedTranslation(song.lines, pasteText, {
         title: song.title,
         artist: song.artist,
@@ -1146,7 +1368,7 @@ export function App() {
     localStorage.setItem("handline.lang", next);
     const current = nowRef.current;
     if (current?.title && !soloRef.current) {
-      loadingTrack.current = current.track_id || current.title;
+      loadingTrack.current = trackKey(current);
       void loadSpotifyTrack(current, sourceRef.current);
     }
   }
@@ -1197,9 +1419,10 @@ export function App() {
     sourceRef.current = next;
     const current = nowRef.current;
     if (current?.track_id) {
-      clearSavedOverride(current.track_id);
+      if (song?.saved_key) chooseLibrary(current.track_id);
+      else if (!usesLibrary(current.track_id)) clearSavedOverride(current.track_id);
       writeSongSource(current.track_id, next);
-      loadingTrack.current = current.track_id;
+      loadingTrack.current = trackKey(current);
       void loadSpotifyTrack(current, next);
     }
   }
@@ -1214,6 +1437,12 @@ export function App() {
     if (!saved?.source || !saved.id) return;
     writeSavedOverride(current.track_id, item.key);
     if (savedMatchesNow(saved, current)) rememberSavedTrack(saved, current.track_id);
+    if (hasSavedTiming(saved)) {
+      setOptionsOpen(false);
+      setShowTranslation(true);
+      void loadSpotifyTrack(current, sourceRef.current);
+      return;
+    }
     const seq = ++loadSeq.current;
     setLoading(true);
     setError(null);
@@ -1242,10 +1471,6 @@ export function App() {
       if (songNext.saved_key && savedMatchesNow(saved, current)) {
         rememberSavedTiming(songNext.saved_key, { ...fetched, ...songMeta(songNext) });
       }
-      if (saved.source !== "upload") {
-        setPreferredSource(saved.source);
-        sourceRef.current = saved.source;
-      }
       setSong(songNext);
       setEditLyrics(false);
       editRef.current = false;
@@ -1262,6 +1487,10 @@ export function App() {
       if (seq === loadSeq.current) setLoading(false);
     }
   }
+
+  const sungLines = song?.lines.filter((line) => line.original.trim() && !isInstrumentalLyric(line.original)) || [];
+  const fillable = sungLines.length;
+  const toFill = sungLines.filter((line) => !line.translation);
 
   const translationNote = !song
     ? ""
@@ -1317,78 +1546,117 @@ export function App() {
 
   return (
     <div className="stage">
-      <div className="phone" data-theme={prefs.appearance === "dark" ? "dark" : undefined}>
+      <div
+        className="phone"
+        data-theme={prefs.appearance === "dark" ? "dark" : undefined}
+        style={{ ["--font-lyric" as string]: fontStack(prefs.font) }}
+      >
         <section
           className={`screen${editLyrics ? " is-editing" : ""}${local ? " is-local" : ""}`}
-          data-lyric-font={prefs.font}
           data-lyric-align={prefs.align}
           data-look={prefs.appearance}
+          onKeyDown={(event) => {
+            if (editLyrics && event.key === "Escape" && !event.defaultPrevented && !event.nativeEvent.isComposing) finishEdit();
+          }}
         >
           {prefs.visualizer && <Visualizer playing={playing && !local} />}
-          <header className="top">
-            <IconButton
-              label="Settings"
-              icon={<SettingsIcon />}
-              variant="ghost"
-              aria-haspopup="dialog"
-              aria-expanded={settingsOpen}
-              onClick={() => {
-                setSettingsPage("main");
-                setSavedItem(null);
-                setSettingsOpen(true);
-              }}
-            />
-            <div className="top-end">
-              {local && hasTiming && !loading && !error && !editLyrics && (
-                <IconButton
-                  icon={playing ? <PauseIcon /> : <PlayIcon />}
-                  label={playing ? "Pause lyrics" : "Play lyrics"}
-                  variant="ghost"
-                  onClick={() => void togglePlay()}
-                />
-              )}
-              {song?.translation_kind === "human" && !editLyrics && (
-                <IconButton
-                  icon={showTranslation ? <EyeIcon /> : <EyeOffIcon />}
-                  label={showTranslation ? "Hide translation" : "Show translation"}
-                  pressed={showTranslation}
-                  onClick={() => setShowTranslation((on) => !on)}
-                />
-              )}
-              {song && (
-                <IconButton
-                  icon={editLyrics ? <CheckIcon /> : <PencilIcon />}
-                  label={editLyrics ? "Done editing" : "Edit translation"}
-                  pressed={editLyrics}
-                  onClick={() => {
-                    setPasteError(null);
-                    if (editLyrics) {
-                      setEditLyrics(false);
-                      editRef.current = false;
-                      resumeFollow();
-                    } else {
-                      pauseFollow();
-                      editRef.current = true;
-                      setEditLyrics(true);
-                      setShowTranslation(true);
-                    }
-                  }}
-                />
-              )}
+          {editLyrics ? (
+            <header className="top is-edit">
+              <div className="edit-title">
+                <h1>Edit translation</h1>
+                <p>{toFill.length ? `${fillable - toFill.length} of ${fillable} lines` : "Every line is translated"}</p>
+              </div>
+              <div className="top-end">
+                {editChanged && (
+                  <Button variant="ghost" onClick={undoEdits}>
+                    Undo all
+                  </Button>
+                )}
+                <Button ref={editToggle} variant="primary" onClick={finishEdit}>
+                  Done
+                </Button>
+              </div>
+            </header>
+          ) : (
+            <header className="top">
               <IconButton
-                label="Lyrics options"
-                icon={<MoreIcon />}
+                label="Settings"
+                icon={<SettingsIcon />}
                 variant="ghost"
                 aria-haspopup="dialog"
-                aria-expanded={optionsOpen}
+                aria-expanded={settingsOpen}
                 onClick={() => {
-                  setOptionsPage("main");
-                  setSavedQuery("");
-                  setOptionsOpen(true);
+                  setSettingsPage("main");
+                  setSavedItem(null);
+                  setSettingsOpen(true);
                 }}
               />
+              <div className="top-end">
+                {local && hasTiming && !loading && !error && (
+                  <IconButton
+                    icon={playing ? <PauseIcon /> : <PlayIcon />}
+                    label={playing ? "Pause lyrics" : "Play lyrics"}
+                    variant="ghost"
+                    onClick={() => void togglePlay()}
+                  />
+                )}
+                {song?.translation_kind === "human" && (
+                  <IconButton
+                    icon={showTranslation ? <EyeIcon /> : <EyeOffIcon />}
+                    label={showTranslation ? "Hide translation" : "Show translation"}
+                    pressed={showTranslation}
+                    onClick={() => setShowTranslation((on) => !on)}
+                  />
+                )}
+                {song && (
+                  <IconButton
+                    ref={editToggle}
+                    icon={<PencilIcon />}
+                    label="Edit translation"
+                    onClick={startEdit}
+                  />
+                )}
+                <IconButton
+                  label="Lyrics options"
+                  icon={<MoreIcon />}
+                  variant="ghost"
+                  aria-haspopup="dialog"
+                  aria-expanded={optionsOpen}
+                  onClick={() => {
+                    setOptionsPage("main");
+                    setSavedQuery("");
+                    setOptionsOpen(true);
+                  }}
+                />
+              </div>
+            </header>
+          )}
+          {editLyrics && (
+            <div className="edit-bar">
+              <SegmentedControl
+                aria-label="Translation editing"
+                variant="tray"
+                fullWidth
+                value={editMode}
+                onChange={(value) => {
+                  setEditMode(value as "lines" | "paste");
+                  setPasteError(null);
+                  setMatchNote(null);
+                  // The paste field is above the first line.
+                  if (value === "paste") workRef.current?.scrollTo(0, 0);
+                }}
+                options={[
+                  { value: "lines", label: "Line by line" },
+                  { value: "paste", label: "Paste all" },
+                ]}
+              />
+              {matchNote && (
+                <p className="match-note" role="status">
+                  {matchNote}
+                </p>
+              )}
             </div>
-          </header>
+          )}
 
           <main
             className="work is-lyrics"
@@ -1412,14 +1680,7 @@ export function App() {
               <div className="error" role="alert">
                 <p>{error}</p>
                 <Button
-                  onClick={() => {
-                    setError(null);
-                    const current = nowRef.current;
-                    if (current?.track_id) {
-                      loadingTrack.current = current.track_id;
-                      void loadSpotifyTrack(current, readSongSource(current.track_id));
-                    }
-                  }}
+                  onClick={() => void reloadLyrics()}
                 >
                   Try again
                 </Button>
@@ -1498,62 +1759,53 @@ export function App() {
                         </p>
                       )}
                     </div>
-                    {solo && now?.track_id && (
+                    {solo && now?.track_id && !editLyrics && (
                       <Button variant="secondary" onClick={followSpotify}>
                         Follow Spotify
                       </Button>
                     )}
                   </div>
                 )}
-                {editLyrics && (
+                {editLyrics && editMode === "paste" && (
                   <div className="edit-panel">
-                    <SegmentedControl
-                      aria-label="Translation editing"
-                      value={editMode}
-                      onChange={(value) => {
-                        setEditMode(value as "lines" | "paste");
-                        setPasteError(null);
+                    <form
+                      className="paste-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        matchPaste();
                       }}
-                      options={[
-                        { value: "lines", label: "Line by line" },
-                        { value: "paste", label: "Paste" },
-                      ]}
-                    />
-                    {editMode === "paste" && (
-                      <form
-                        className="paste-form"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          matchPaste();
+                    >
+                      <TextArea
+                        label="Full translation"
+                        hint={
+                          geminiKey
+                            ? "Gemini matches each pasted line to a lyric line. It does not rewrite the translation."
+                            : "Each pasted line is matched to a lyric line. It replaces the translation below."
+                        }
+                        value={pasteText}
+                        onChange={(e) => {
+                          setPasteText(e.target.value);
+                          if (pasteError) setPasteError(null);
                         }}
-                      >
-                        <TextArea
-                          label="Full translation"
-                          hint="Paste the translation. Gemini assigns each pasted line to a lyric line and does not rewrite the translation."
-                          value={pasteText}
-                          onChange={(e) => {
-                            setPasteText(e.target.value);
-                            if (pasteError) setPasteError(null);
-                          }}
-                          error={pasteError}
-                          minRows={5}
-                          maxRows={10}
-                          expandable
-                          onSubmitShortcut={() => matchPaste()}
-                        />
-                        <Button type="submit" disabled={matching}>
-                          {matching ? "Matching lines" : "Match lines"}
-                        </Button>
-                      </form>
-                    )}
-                    {matchNote && (
-                      <p className="match-note" role="status">
-                        {matchNote}
-                      </p>
-                    )}
+                        error={pasteError}
+                        minRows={5}
+                        maxRows={10}
+                        expandable
+                        onSubmitShortcut={() => matchPaste()}
+                      />
+                      <Button type="submit" disabled={matching}>
+                        {matching ? "Matching lines" : "Match lines"}
+                      </Button>
+                    </form>
                   </div>
                 )}
-                <div className="lines">
+                <div
+                  className="lines"
+                  onFocus={(event) => {
+                    const { line } = (event.target as HTMLElement).dataset;
+                    if (line != null) editLineAt.current = Number(line);
+                  }}
+                >
                   {lyricLines.map((line, i) => {
                     const instrumental = isInstrumentalLyric(line.original);
                     const songIndex = line.songIndex;
@@ -1580,17 +1832,16 @@ export function App() {
                         <LyricWords line={line} positionMs={following ? positionMs : -1} active={i === currentLine} />
                       </button>
                       {editLyrics && editMode === "lines" && songIndex != null && !instrumental ? (
-                        <label className="line-edit">
-                          <span className="sr-only">{`Translation for line ${songIndex + 1}`}</span>
-                          <textarea
-                            value={song.lines[songIndex]?.translation || ""}
-                            onChange={(e) => editLine(songIndex, e.target.value)}
-                            dir="auto"
-                            autoComplete="off"
-                            spellCheck={false}
-                            rows={2}
-                          />
-                        </label>
+                        <LineField
+                          kind="tr"
+                          className="line-field"
+                          index={songIndex}
+                          label={`Translation for line ${songIndex + 1}`}
+                          placeholder="Add a translation"
+                          value={song.lines[songIndex]?.translation || ""}
+                          onChange={(text) => editLine(songIndex, text)}
+                          onKeyDown={onEditKey}
+                        />
                       ) : (
                         (showTranslation || editLyrics) &&
                         !instrumental &&
@@ -1617,7 +1868,7 @@ export function App() {
               {playbackError}
             </p>
           )}
-          {(song || live?.track_id) && !loading && !local && (
+          {(song || live?.track_id) && !loading && !local && !editLyrics && (
             <div className="player">
               <div className="player-main">
                 <Cover src={live?.cover_url || song?.cover_url || null} size="player" />
@@ -1684,6 +1935,31 @@ export function App() {
               </div>
             </div>
           )}
+          {editLyrics && editMode === "lines" && song && (elsewhere || hasTiming || toFill.length > 0) && (
+            <div className="edit-dock">
+              {elsewhere ? (
+                <p role="status">Spotify moved on to {live?.title}. Its lyrics open when you press Done.</p>
+              ) : (
+                hasTiming && (
+                  <>
+                    <IconButton
+                      icon={playing ? <PauseIcon /> : <PlayIcon />}
+                      label={playing ? "Pause" : "Play"}
+                      onClick={() => void togglePlay()}
+                    />
+                    <Button variant="ghost" onClick={replayLine}>
+                      Replay line
+                    </Button>
+                  </>
+                )
+              )}
+              {toFill.length > 0 && (
+                <Button variant="ghost" className="edit-next" onClick={nextEmpty}>
+                  Next empty
+                </Button>
+              )}
+            </div>
+          )}
         </section>
 
         <Dialog
@@ -1695,6 +1971,11 @@ export function App() {
             optionsPage === "main" && (song || live?.title)
               ? [song?.title || live?.title, song?.artist || live?.artist].filter(Boolean).join(" · ")
               : undefined
+          }
+          actions={
+            optionsPage === "main" && !solo && live?.track_id ? (
+              <IconButton label="Reload lyrics" icon={<ReloadIcon />} variant="ghost" onClick={() => void reloadLyrics()} />
+            ) : undefined
           }
           leading={
             optionsPage === "saved" ? (
@@ -1792,14 +2073,14 @@ export function App() {
                     <h2>Lyric source</h2>
                     <MenuRadioList
                       label="Lyric source"
-                      value={preferredSource}
+                      value={savedInUse ? "" : preferredSource}
                       onChange={changeSource}
                       options={SOURCES.map((item) => {
                         if (item.id === "auto") {
                           return {
                             value: item.id,
                             label: item.label,
-                            detail: song
+                            detail: song && !savedInUse
                               ? `${sourceName(song.source)} · ${timingLabel({ ...song, available: true }, false)}`
                               : "Prefers word timing",
                           };
@@ -1819,7 +2100,9 @@ export function App() {
                     />
                     {song && (
                       <p className="menu-note">
-                        {preferredSource !== "auto" && song.source !== preferredSource
+                        {savedInUse
+                          ? "Choose a source to use its lyrics instead. Your saved lyrics are kept."
+                          : preferredSource !== "auto" && song.source !== preferredSource
                           ? `Showing ${sourceName(song.source)}. This choice is saved for this song.`
                           : "This choice is saved for this song."}
                       </p>
@@ -1840,11 +2123,13 @@ export function App() {
               ? savedItem?.title || "Saved translation"
               : settingsPage === "saved"
                 ? "Saved translations"
-                : "Settings"
+                : settingsPage === "font"
+                  ? "Font"
+                  : "Settings"
           }
           description={settingsPage === "saved-detail" ? savedItem?.artist || undefined : undefined}
           leading={
-            settingsPage === "saved" || settingsPage === "saved-detail" ? (
+            settingsPage !== "main" ? (
               <IconButton
                 label="Back"
                 icon={<BackIcon />}
@@ -1909,30 +2194,23 @@ export function App() {
                     if (soloRef.current.key === translationKey({ source, id })) showSaved(soloRef.current.key);
                     return;
                   }
-                  if (!song) return;
-                  const saved = findSavedTranslationForSong({
-                    source,
-                    id,
-                    title: nowRef.current?.title || song.title,
-                    artist: nowRef.current?.artist || song.artist,
-                    track_id: nowRef.current?.track_id,
-                  });
-                  if (!saved) return;
-                  if (song.source !== source || song.id !== id) {
-                    const current = nowRef.current;
-                    if (current?.track_id) {
-                      loadingTrack.current = current.track_id;
-                      void loadSpotifyTrack(current, readSongSource(current.track_id));
-                    }
-                    return;
-                  }
-                  setSong(songForLanguage(applySavedTranslation(song, saved), langRef.current));
+                  const key = translationKey({ source, id });
+                  if (!song || song.saved_key !== key) return;
+                  const saved = readSavedTranslationByKey(key);
+                  if (saved) setSong(songForLanguage(applySavedTranslation(song, saved), langRef.current));
                 }}
                 onDeleted={() => {
                   setSavedItem(null);
                   setSettingsPage("saved");
                   savedDeleted([savedItem.key]);
                 }}
+              />
+            )}
+            {settingsPage === "font" && (
+              <FontMenu
+                value={prefs.font}
+                line={lyricLines[currentLine] ?? lyricLines.find((line) => line.translation) ?? null}
+                onChange={(font) => changePrefs({ font })}
               />
             )}
             {settingsPage === "main" && (
@@ -1960,21 +2238,12 @@ export function App() {
                 />
                 <section className="menu-block">
                   <h2>Display</h2>
-                  <div className="menu-setting">
-                    <span className="menu-setting-label">Font</span>
-                    <SegmentedControl
-                      aria-label="Lyric font"
-                      variant="tray"
-                      fullWidth
-                      value={prefs.font}
-                      onChange={(value) => changePrefs({ font: value as Prefs["font"] })}
-                      options={[
-                        { value: "sans", label: "Sans" },
-                        { value: "serif", label: <span className="font-serif">Serif</span> },
-                        { value: "rounded", label: <span className="font-rounded">Rounded</span> },
-                      ]}
-                    />
-                  </div>
+                  <MenuNavRow
+                    nav="font"
+                    label="Font"
+                    meta={fontInfo(prefs.font).name}
+                    onOpen={() => setSettingsPage("font")}
+                  />
                   <div className="menu-setting">
                     <span className="menu-setting-label">Alignment</span>
                     <SegmentedControl
