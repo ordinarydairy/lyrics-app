@@ -9,7 +9,7 @@ fn main() {
     let target = env::var("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| manifest.join("target"));
-    let out = target.join(profile).join("handline-spectrum");
+    let out = target.join(profile).join("verse-spectrum");
     if let Some(parent) = out.parent() {
         let _ = std::fs::create_dir_all(parent);
     }

@@ -67,7 +67,7 @@ await test("a changed original line drops its word times", () => {
 });
 
 await test("an older save picks up word times without losing the translation", () => {
-  const key = "handline.translation.netease.9";
+  const key = "verse.translation.netease.9";
   store.set(key, JSON.stringify({ lines: ["un deux", null], language: "fr", title: "Lamp", source: "netease", id: "9" }));
   t.rememberSavedTiming(key, song());
   const back = t.songFromSaved(t.readSavedTranslationByKey(key));
@@ -91,7 +91,7 @@ await test("saved line times win over the library's, which only adds word times"
   same(shown.lines.map((line) => line.time_ms), [1200, 3300]);
   same(shown.lines[0].words.map((word) => word.time_ms), [1200, 1600]);
   same(shown.lines[1].words[0].time_ms, 3300);
-  same(shown.saved_key, "handline.translation.upload.u1");
+  same(shown.saved_key, "verse.translation.upload.u1");
 });
 
 await test("choosing the library skips the save, and choosing the save brings it back", () => {
@@ -132,7 +132,7 @@ await test("an uploaded LRC pair keeps its own times, credit and language", asyn
     ],
     null,
   );
-  const saved = t.readSavedTranslationByKey("handline.translation.netease.9");
+  const saved = t.readSavedTranslationByKey("verse.translation.netease.9");
   same([saved.times, saved.lines, saved.translator, saved.language], [[1200, 3300], ["un deux", "trois"], "Ana", "fr"]);
   same(saved.words[0][0][0], 1200);
   same(io.uploadNote(result), "Uploaded Lamp. Word timing. Translated by Ana.");
@@ -144,7 +144,7 @@ await test("the by tag of the original is not taken for the translator", async (
     [file("Lamp.lrc", "[ti:Lamp]\n[by:Timer]\n[00:01.20]one two\n"), file("Lamp.tr.lrc", "[ti:Lamp]\n[00:01.20]un deux\n")],
     null,
   );
-  same(t.readSavedTranslationByKey("handline.translation.netease.9").translator, null);
+  same(t.readSavedTranslationByKey("verse.translation.netease.9").translator, null);
 });
 
 await test("an uploaded Gringoire archive keeps its credit and word times without a lookup", async () => {
@@ -191,4 +191,46 @@ await test("undoing an edit puts the save and the choice back, and removes what 
   t.writeSavedTranslationByKey(key, { ...t.readSavedTranslationByKey(key), lines: ["changed", null] });
   again(key);
   same(t.readSavedTranslationByKey(key).lines[0], "un deux");
+});
+
+await test("moves what was saved under the old name", async () => {
+  const { moveOldStorage } = await import("../src/renamed");
+  const song = JSON.stringify({ lines: ["a"], title: "handline." });
+  store.set("handline.lang", "fr");
+  store.set("handline.translation.netease.9", song);
+  store.set("handline.savedOverride.track", "handline.translation.netease.9");
+  store.set("handline.savedOverride.other", "library");
+  store.set("handline.prefs", "old");
+  store.set("verse.prefs", "new");
+  store.set("unrelated", "x");
+  moveOldStorage();
+  const moved = {
+    "verse.lang": "fr",
+    "verse.translation.netease.9": song,
+    "verse.savedOverride.track": "verse.translation.netease.9",
+    "verse.savedOverride.other": "library",
+    "verse.prefs": "new",
+    "handline.prefs": "old",
+    unrelated: "x",
+  };
+  same(Object.fromEntries(store), moved);
+  moveOldStorage();
+  same(Object.fromEntries(store), moved);
+  store.set("handline.translation.qq.1", "long value");
+  room = 3;
+  const setItem = localStorage.setItem;
+  localStorage.setItem = (key, value) => {
+    if (key.startsWith("verse.")) throw new Error("full");
+    store.set(key, value);
+  };
+  moveOldStorage();
+  localStorage.setItem = setItem;
+  same(store.get("handline.translation.qq.1"), "long value");
+});
+
+await test("reads the song link in lyric files from before the rename", () => {
+  for (const tag of ["handline", "verse"]) {
+    const found = io.parseLrcFile(`[${tag}:netease.9]\n[00:01.00]Hello`);
+    same([found.source, found.id], ["netease", "9"]);
+  }
 });

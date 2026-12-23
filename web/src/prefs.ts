@@ -10,9 +10,9 @@ export type Prefs = {
   visualizer: boolean;
 };
 
-const PREFS_KEY = "handline.prefs";
-const OFFSET_PREFIX = "handline.offset.";
-const SOURCE_PREFIX = "handline.source.";
+const PREFS_KEY = "verse.prefs";
+const OFFSET_PREFIX = "verse.offset.";
+const SOURCE_PREFIX = "verse.source.";
 const SOURCE_IDS = new Set(["auto", "netease", "qq", "kugou", "lrclib"]);
 
 const DEFAULT_PREFS: Prefs = {

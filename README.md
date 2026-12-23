@@ -1,8 +1,8 @@
-# Handline
+# Verse
 
 iPhone lyrics reader with human-made translations only. The lyric engine is Rust. Fetching follows the public sources used by [Lyrimuse](https://github.com/Yudaotor/lyrimuse): NetEase, QQ Music, Kugou, and LRCLIB.
 
-Handline never machine-translates. If a library has no human translation in the chosen language, the original lyrics stay on screen. You can add a translation yourself.
+Verse never machine-translates. If a library has no human translation in the chosen language, the original lyrics stay on screen. You can add a translation yourself.
 
 ## Run
 
@@ -39,7 +39,7 @@ Showcase: [http://127.0.0.1:8787/showcase](http://127.0.0.1:8787/showcase)
 
 ## Gringoire
 
-Gringoire is a desktop editor for song translations. It is a second page in the same web app, at [http://127.0.0.1:8787/gringoire/](http://127.0.0.1:8787/gringoire/), and uses Handline's lyric sources, line matching and Gemini key.
+Gringoire is a desktop editor for song translations. It is a second page in the same web app, at [http://127.0.0.1:8787/gringoire/](http://127.0.0.1:8787/gringoire/), and uses Verse's lyric sources, line matching and Gemini key.
 
 - Each language is one textbox, and line 12 of every textbox sits on the same row
 - The original owns the rows. Splitting or joining its lines carries timing and translations along; editing a translation moves only that translation
@@ -49,7 +49,7 @@ Gringoire is a desktop editor for song translations. It is a second page in the 
 - The icon beside a song title shows word timing (yellow, broken lines), line timing (gray, whole lines) or no timing (faint, no dots). The badges after it are the languages it is translated into
 - **Add album** finds an album, lists its songs and fetches lyrics for the ones you select
 - Drag songs and folders to order them, or sort by title, artist, date or progress. Tags are added under the song title or from the song's menu; click tags in the sidebar to filter, right-click one to rename or delete it
-- The corner player controls Spotify through Handline, in a box colored from the album cover, and its visualizer fills the sidebar. Click the song name to open it here, or to add it if it is new
+- The corner player controls Spotify through Verse, in a box colored from the album cover, and its visualizer fills the sidebar. Click the song name to open it here, or to add it if it is new
 - The page is always dark and shown in lowercase. Song titles, artists and lyrics keep their real capitals, and exports are not changed
 
 | Files | Contents |
@@ -57,7 +57,7 @@ Gringoire is a desktop editor for song translations. It is a second page in the 
 | `Song.lrc` | Original with line times |
 | `Song.tr.lrc`, `Song.ko.tr.lrc` | First translation, then one file for each other language |
 | `Song.ttml` | Original, all translations and word times |
-| `.json` | Everything, with folders. Handline can open it too |
+| `.json` | Everything, with folders. Verse can open it too |
 
 Files with the same name are imported as one song. Drop files or folders anywhere in the window.
 

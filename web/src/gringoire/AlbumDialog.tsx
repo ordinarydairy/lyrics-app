@@ -85,7 +85,7 @@ export function AlbumDialog({
       look(api<AlbumPage>("/api/album", { title: q }, signal).then(albumOfPage)),
       look(api<ArtistPage>("/api/artist", { name: q }, signal).then((artist) => artist.albums.map((item) => ({ ...item, artist: item.artist || artist.name })))),
     ]);
-    if (!signal.aborted && failed === 3) setNote("Search did not work. Check that the Handline server is running, then search again.");
+    if (!signal.aborted && failed === 3) setNote("Search did not work. Check that the Verse server is running, then search again.");
   }
 
   async function fromSpotify() {
@@ -100,7 +100,7 @@ export function AlbumDialog({
       setQuery(text);
       void search(text);
     } catch {
-      setNote("Handline could not read Spotify. Check that the Handline server is running.");
+      setNote("Verse could not read Spotify. Check that the Verse server is running.");
     }
   }
 
@@ -289,7 +289,7 @@ export function AlbumDialog({
           {retry && (
             <p className="note" role="status">
               {[...picked].some((i) => progress[i]?.state === "offline")
-                ? "The Handline server stopped responding. Check that it is running, then try again."
+                ? "The Verse server stopped responding. Check that it is running, then try again."
                 : `No lyrics were found for ${songsWord(failures)}. Instrumentals usually have none.`}
             </p>
           )}

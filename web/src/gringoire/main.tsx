@@ -1,3 +1,4 @@
+import "../renamed";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/im-fell-double-pica/latin-400.css";
@@ -7,7 +8,7 @@ import { readPrefs } from "../prefs";
 import { App } from "./App";
 import "./gringoire.css";
 
-// It is always night here. The lyric font still follows Handline's setting.
+// It is always night here. The lyric font still follows Verse's setting.
 document.documentElement.dataset.theme = "dark";
 document.documentElement.style.setProperty("--font-lyric", fontStack(readPrefs().font));
 

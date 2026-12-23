@@ -54,7 +54,7 @@ function UploadIcon() {
 
 export type SavedView = "overlap" | "side";
 
-const VIEW_KEY = "handline.savedView";
+const VIEW_KEY = "verse.savedView";
 
 type SavedDetail = {
   key: string;
@@ -159,7 +159,7 @@ export function SavedTranslationsPage({
         return;
       }
       downloadBlob(
-        "handline-translations.json",
+        "verse-translations.json",
         new Blob([JSON.stringify(archive, null, 2)], { type: "application/json" }),
       );
       setNote(
@@ -206,7 +206,7 @@ export function SavedTranslationsPage({
         files.push({ name: `${base}.tr.lrc`, text: songToLrc(withTranslation, "translation") });
       }
       downloadBlob(
-        chosen.length === 1 ? `${safeFileName(chosen[0].title)}-lrc.zip` : "handline-translations.zip",
+        chosen.length === 1 ? `${safeFileName(chosen[0].title)}-lrc.zip` : "verse-translations.zip",
         zipStore(files),
       );
       setNote(

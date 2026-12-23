@@ -17,7 +17,7 @@ import {
 import type { LyricLine, LyricWord, Song, TrackHit } from "./types";
 
 export type TranslationArchive = {
-  format: "handline-translations";
+  format: "verse-translations";
   version: 2;
   translations: SavedTranslation[];
 };
@@ -45,7 +45,7 @@ export async function archiveFromKeys(keys: string[]): Promise<TranslationArchiv
     if (!saved || !saved.lines.some(Boolean)) continue;
     translations.push(await withLyricSnapshot(saved));
   }
-  return { format: "handline-translations", version: 2, translations };
+  return { format: "verse-translations", version: 2, translations };
 }
 
 async function withLyricSnapshot(saved: SavedTranslation): Promise<SavedTranslation> {
@@ -72,11 +72,11 @@ export function parseArchive(raw: string): SavedTranslation[] {
     return parsed.translations.filter(isSavedTranslation);
   }
   if (isSavedTranslation(parsed)) return [parsed];
-  throw new Error("That JSON file is not a Handline translation archive.");
+  throw new Error("That JSON file is not a Verse translation archive.");
 }
 
 type ArchiveRow = SavedTranslation & {
-  /** What Gringoire keeps beside the fields Handline reads */
+  /** What Gringoire keeps beside the fields Verse reads */
   gringoire?: { album?: string; duration_secs?: number | null; rows?: { words?: LyricWord[] }[] };
 };
 
@@ -153,8 +153,8 @@ export function songToLrc(song: Song, kind: "original" | "translation") {
     song.album ? `[al:${song.album}]` : "",
     kind === "translation" && song.translation_language ? `[la:${song.translation_language}]` : "",
     kind === "translation" && song.translator ? `[by:${song.translator.replace(/[\]\r\n]+/g, " ").trim()}]` : "",
-    `[re:Handline]`,
-    `[handline:${song.source}.${song.id}]`,
+    `[re:Verse]`,
+    `[verse:${song.source}.${song.id}]`,
     "",
   ].filter((line, i, all) => line || all[i - 1] !== "");
   for (const line of song.lines) {
@@ -184,7 +184,8 @@ export function parseLrcFile(raw: string) {
       if (key === "ar") artist = value;
       if (key === "by" || key === "translator") by = value;
       if (key === "la") language = normalizeLang(value);
-      if (key === "handline") {
+      // Files exported before the app was renamed say handline.
+      if (key === "verse" || key === "handline") {
         const dot = value.indexOf(".");
         if (dot > 0) {
           source = value.slice(0, dot);
@@ -322,7 +323,7 @@ export async function unzipFiles(file: File) {
     if (dataStart + compressed > bytes.length) throw new Error("That zip file could not be read.");
     const data = bytes.subarray(dataStart, dataStart + compressed);
     const raw = method === 0 ? data : method === 8 ? await inflateRaw(data) : null;
-    if (!raw) throw new Error("That zip file uses a compression method Handline cannot read.");
+    if (!raw) throw new Error("That zip file uses a compression method Verse cannot read.");
     const base = fileBase(name);
     files.push({
       path: name,

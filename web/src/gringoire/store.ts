@@ -68,16 +68,16 @@ export function onOtherTab(handler: (change: Change) => void) {
   return () => channel.removeEventListener("message", listen);
 }
 
-/** Translations saved in the Handline player, which shares this browser's storage. */
-export function handlineSongs(): SongDoc[] {
+/** Translations saved in the Verse player, which shares this browser's storage. */
+export function verseSongs(): SongDoc[] {
   return listSavedTranslations().flatMap((item) => {
     const saved = readSavedTranslationByKey(item.key);
     return saved ? [songFromSaved({ ...saved, title: item.title, artist: item.artist, source: item.source, id: item.id })] : [];
   });
 }
 
-/** Saves one translation where the Handline player looks for it, on the line breaks its source uses. */
-export async function sendToHandline(doc: SongDoc, column: Column) {
+/** Saves one translation where the Verse player looks for it, on the line breaks its source uses. */
+export async function sendToVerse(doc: SongDoc, column: Column) {
   if (!doc.source || !doc.source_id) throw new Error("This song is not linked to a lyric source.");
   const key = translationKey({ source: doc.source, id: doc.source_id });
   const prev = readSavedTranslationByKey(key);

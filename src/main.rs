@@ -71,7 +71,7 @@ struct SeekQuery {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
-        .with_env_filter("handline=info,tower_http=info")
+        .with_env_filter("verse=info,tower_http=info")
         .init();
 
     let state = Arc::new(AppState {
@@ -79,7 +79,7 @@ async fn main() -> anyhow::Result<()> {
         spectrum: spectrum::SpectrumHub::start(),
     });
 
-    let web = std::env::var("HANDLINE_WEB").unwrap_or_else(|_| {
+    let web = std::env::var("VERSE_WEB").unwrap_or_else(|_| {
         if Path::new("web/dist/index.html").exists() {
             "web/dist".into()
         } else {
@@ -113,7 +113,7 @@ async fn main() -> anyhow::Result<()> {
         .with_state(state);
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 8787));
-    tracing::info!("Handline listening on http://{addr}");
+    tracing::info!("Verse listening on http://{addr}");
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, app).await?;
     Ok(())

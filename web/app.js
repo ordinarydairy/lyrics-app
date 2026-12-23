@@ -1,8 +1,8 @@
 const state = {
   tab: "now",
   onboardStep: 0,
-  lang: localStorage.getItem("handline.lang") || "en",
-  library: JSON.parse(localStorage.getItem("handline.library") || "[]"),
+  lang: localStorage.getItem("verse.lang") || "en",
+  library: JSON.parse(localStorage.getItem("verse.library") || "[]"),
   current: null,
   playing: false,
   position: 0,
@@ -16,7 +16,7 @@ const $ = (id) => document.getElementById(id);
 const work = $("work");
 
 function saveLibrary() {
-  localStorage.setItem("handline.library", JSON.stringify(state.library));
+  localStorage.setItem("verse.library", JSON.stringify(state.library));
 }
 
 function showOnboarding() {
@@ -26,7 +26,7 @@ function showOnboarding() {
 }
 
 function finishOnboarding() {
-  localStorage.setItem("handline.onboarded", "1");
+  localStorage.setItem("verse.onboarded", "1");
   $("onboarding").hidden = true;
   $("app").hidden = false;
   openSample("sample-lamp");
@@ -35,13 +35,13 @@ function finishOnboarding() {
 const onboard = [
   {
     title: "Human translations only",
-    copy: "If a lyric library has a translation a person wrote, Handline shows it. If not, the original stays.",
+    copy: "If a lyric library has a translation a person wrote, Verse shows it. If not, the original stays.",
     choices: [],
     next: "Choose a language",
   },
   {
     title: "Translation language",
-    copy: "Handline prefers a human translation in this language. It will not machine-translate to fill a gap.",
+    copy: "Verse prefers a human translation in this language. It will not machine-translate to fill a gap.",
     choices: [
       { id: "en", label: "English" },
       { id: "zh", label: "Chinese" },
@@ -66,7 +66,7 @@ function renderOnboarding() {
     b.textContent = c.label;
     b.onclick = () => {
       state.lang = c.id;
-      localStorage.setItem("handline.lang", c.id);
+      localStorage.setItem("verse.lang", c.id);
       renderOnboarding();
     };
     box.appendChild(b);
@@ -104,7 +104,7 @@ function setTab(tab) {
   state.tab = tab;
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("is-on", b.dataset.tab === tab));
   const titles = { now: "Lyrics", search: "Search", library: "Library", settings: "Settings", privacy: "Privacy", terms: "Terms" };
-  $("page-title").textContent = titles[tab] || "Handline";
+  $("page-title").textContent = titles[tab] || "Verse";
   if (tab !== "search") {
     state.searchOpen = false;
     $("search-slide").hidden = true;
@@ -337,7 +337,7 @@ function paintPlayhead() {
 }
 
 function renderSearch() {
-  work.innerHTML = `<div class="empty"><h2>Find a song</h2><p>Search by title or artist. Handline checks lyric libraries for a human translation.</p></div>`;
+  work.innerHTML = `<div class="empty"><h2>Find a song</h2><p>Search by title or artist. Verse checks lyric libraries for a human translation.</p></div>`;
   state.searchOpen = true;
   $("search-slide").hidden = false;
   $("search-input").focus();
@@ -411,7 +411,7 @@ function renderSettings() {
     b.textContent = label;
     b.onclick = () => {
       state.lang = id;
-      localStorage.setItem("handline.lang", id);
+      localStorage.setItem("verse.lang", id);
       renderSettings();
     };
     box.appendChild(b);
@@ -423,13 +423,13 @@ function renderSettings() {
 function renderLegal(kind) {
   if (kind === "privacy") {
     work.innerHTML = `<article class="legal"><h2>Privacy</h2>
-      <p>Handline looks up song titles and artist names on public lyric libraries so it can show lyrics on this device.</p>
+      <p>Verse looks up song titles and artist names on public lyric libraries so it can show lyrics on this device.</p>
       <p>Search history and the library stay in this browser. No account is required.</p>
-      <p>Lyrics and translations belong to their rights holders. Handline does not send lyric text to a translation service.</p></article>`;
+      <p>Lyrics and translations belong to their rights holders. Verse does not send lyric text to a translation service.</p></article>`;
   } else {
     work.innerHTML = `<article class="legal"><h2>Terms</h2>
-      <p>Handline is a personal lyrics reader. Use it to view lyrics you are allowed to view.</p>
-      <p>Human translations come from the lyric libraries that publish them. Handline does not invent a translation when none is found.</p></article>`;
+      <p>Verse is a personal lyrics reader. Use it to view lyrics you are allowed to view.</p>
+      <p>Human translations come from the lyric libraries that publish them. Verse does not invent a translation when none is found.</p></article>`;
   }
 }
 
@@ -437,7 +437,7 @@ function esc(s) {
   return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-if (localStorage.getItem("handline.onboarded")) {
+if (localStorage.getItem("verse.onboarded")) {
   $("onboarding").hidden = true;
   $("app").hidden = false;
   renderLibrary().then(() => {

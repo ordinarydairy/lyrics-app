@@ -13,7 +13,7 @@ async function call(path: string, method = "GET") {
   return res.json() as Promise<NowPlaying>;
 }
 
-/** Spotify on this Mac, through Handline. Its visualizer fills the sidebar behind the songs; the box takes its colors from the album. */
+/** Spotify on this Mac, through Verse. Its visualizer fills the sidebar behind the songs; the box takes its colors from the album. */
 export function Player({ onOpenSong }: { onOpenSong: (now: NowPlaying) => void }) {
   const [now, setNow] = useState<NowPlaying | null>(null);
   const [position, setPosition] = useState(0);
@@ -109,7 +109,7 @@ export function Player({ onOpenSong }: { onOpenSong: (now: NowPlaying) => void }
             {now.cover_url && <img src={coverProxy(now.cover_url)} alt="" width="36" height="36" />}
             <span>
               <span className="player-title as-is">{now.title}</span>
-              <span className={problem ? "player-artist" : "player-artist as-is"}>{problem ? "Handline is not responding" : now.artist}</span>
+              <span className={problem ? "player-artist" : "player-artist as-is"}>{problem ? "Verse is not responding" : now.artist}</span>
             </span>
           </button>
           <div className="player-keys">

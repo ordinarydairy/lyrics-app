@@ -112,7 +112,7 @@ export function toLrc(doc: SongDoc, column: number): string {
     lang !== "und" && `[la:${lang}]`,
     column > 0 && translator && `[by:${tagText(translator)}]`,
     `[re:Gringoire]`,
-    doc.source && doc.source_id && `[handline:${doc.source}.${doc.source_id}]`,
+    doc.source && doc.source_id && `[verse:${doc.source}.${doc.source_id}]`,
   ].filter(Boolean);
   const body: string[] = [];
   doc.rows.forEach((row, i) => {
@@ -312,7 +312,7 @@ export function shortLang(lang: string) {
   return code.split("-")[0].toLowerCase() || "und";
 }
 
-/* JSON. Handline reads the outer fields; Gringoire reads everything back from `gringoire`. */
+/* JSON. Verse reads the outer fields; Gringoire reads everything back from `gringoire`. */
 
 type JsonSong = SavedTranslation & {
   gringoire?: Pick<SongDoc, "album" | "duration_secs" | "rows" | "columns" | "order"> & { folder: string[]; tags?: string[] };
@@ -331,7 +331,7 @@ export function toJson(songs: { doc: SongDoc; path: string[] }[]): string {
     lines: doc.rows.map((_, i) => doc.columns[1]?.lines[i] || null),
     gringoire: { folder: path, album: doc.album, duration_secs: doc.duration_secs, rows: doc.rows, columns: doc.columns, tags: doc.tags, order: doc.order },
   }));
-  return `${JSON.stringify({ format: "handline-translations", version: 2, translations }, null, 2)}\n`;
+  return `${JSON.stringify({ format: "verse-translations", version: 2, translations }, null, 2)}\n`;
 }
 
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
@@ -532,7 +532,7 @@ export function songFromLrc(file: LrcFile): SongDoc {
   }
   const { meta } = file;
   const originals = entries.map((entry) => entry.text);
-  const link = (meta.handline || "").match(/^([^.]+)\.(.+)$/);
+  const link = (meta.verse || meta.handline || "").match(/^([^.]+)\.(.+)$/);
   return newSong({
     title: meta.ti || "",
     artist: meta.ar || "",

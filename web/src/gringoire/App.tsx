@@ -12,7 +12,7 @@ import { Logo, NightScene } from "./Night";
 import { arrange, cleanTags, sortFolders, sortSongs, SORTS, type Anchor, type Sort } from "./order";
 import { Player } from "./Player";
 import { Sheet } from "./Sheet";
-import { handlineSongs, loadLibrary, onOtherTab, saveChange, type Change, type Library } from "./store";
+import { verseSongs, loadLibrary, onOtherTab, saveChange, type Change, type Library } from "./store";
 import { TagDialog } from "./Tags";
 import type { NowPlaying } from "../types";
 import { asIs, Toast, type ToastState } from "./ui";
@@ -367,19 +367,19 @@ export function App() {
     });
   }
 
-  function fromHandline() {
+  function fromVerse() {
     const have = new Set(lib.current.songs.map((song) => `${song.source}.${song.source_id}`));
-    const fresh = handlineSongs().filter((song) => !have.has(`${song.source}.${song.source_id}`));
+    const fresh = verseSongs().filter((song) => !have.has(`${song.source}.${song.source_id}`));
     if (!fresh.length) {
-      notify("Every song saved in Handline is already here.");
+      notify("Every song saved in Verse is already here.");
       return;
     }
-    const added = addSongs(fresh.map((doc) => ({ doc, path: ["From Handline"] })), null);
+    const added = addSongs(fresh.map((doc) => ({ doc, path: ["From Verse"] })), null);
     openSong(added[0].id);
-    notify(added.length === 1 ? "Copied 1 song from Handline." : `Copied ${added.length} songs from Handline.`);
+    notify(added.length === 1 ? "Copied 1 song from Verse." : `Copied ${added.length} songs from Verse.`);
   }
 
-  const handlineCount = useMemo(() => handlineSongs().length, [library]);
+  const verseCount = useMemo(() => verseSongs().length, [library]);
   const tags = useMemo(
     () => [...new Set(library?.songs.flatMap((song) => song.tags) ?? [])].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
     [library],
@@ -415,7 +415,7 @@ export function App() {
         onArrange={arrangeItems}
         onTagDialog={(items) => setModal({ kind: "tags", items })}
         onRenameTag={renameTag}
-        handlineCount={handlineCount}
+        verseCount={verseCount}
         onOpen={openSong}
         onAdd={(folder) => setModal({ kind: "add", folder })}
         onAddAlbum={(folder) => setModal({ kind: "album", folder })}
@@ -437,7 +437,7 @@ export function App() {
         onExport={exportItems}
         onDelete={remove}
         onImportFiles={(files) => void readPicked(Array.from(files)).then(importFiles)}
-        onImportHandline={fromHandline}
+        onImportVerse={fromVerse}
         onGeminiKey={() => setModal({ kind: "gemini" })}
       />
       {doc ? (

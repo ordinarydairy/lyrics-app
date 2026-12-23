@@ -1,5 +1,5 @@
 ---
-name: Handline
+name: Verse
 description: iPhone lyrics reader that shows only human-made translations
 colors:
   surface: "#fafafa"
@@ -71,13 +71,13 @@ components:
     height: "22px"
 ---
 
-# Design System: Handline
+# Design System: Verse
 
 ## Overview
 
 **Creative North Star: "Bilingual song sheet"**
 
-Handline is an iPhone lyrics reader. The original line and a human translation sit as a pair. The surface stays light and quiet so the lyric column can carry the screen. Okkernoot supplies the control language: pill buttons, small tags, skeleton loading, and a restrained accent.
+Verse is an iPhone lyrics reader. The original line and a human translation sit as a pair. The surface stays light and quiet so the lyric column can carry the screen. Okkernoot supplies the control language: pill buttons, small tags, skeleton loading, and a restrained accent.
 
 **Key Characteristics:**
 - Light gray field, white raised surfaces, near-black actions

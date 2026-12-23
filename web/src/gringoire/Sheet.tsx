@@ -23,7 +23,7 @@ import {
   type SongDoc,
 } from "./doc";
 import { looksLikeLrc, parseLrc, placeByTime, songFromLrc } from "./formats";
-import { sendToHandline } from "./store";
+import { sendToVerse } from "./store";
 import { TagEditor } from "./Tags";
 import { Icon, keys, langName, LangSelect, useMenu, type MenuItem } from "./ui";
 
@@ -233,12 +233,12 @@ export function Sheet(props: Props) {
       });
     return [
       {
-        label: "Use in Handline player",
+        label: "Use in Verse player",
         disabled: !doc.source || !doc.source_id || target.lines.every(isBlank),
         onSelect: () =>
-          void sendToHandline(doc, target).then(
-            () => notify(`Handline will show this ${langName(target.lang)} translation when the song plays.`),
-            () => notify("The translation could not be sent to Handline. Check that the Handline server is running."),
+          void sendToVerse(doc, target).then(
+            () => notify(`Verse will show this ${langName(target.lang)} translation when the song plays.`),
+            () => notify("The translation could not be sent to Verse. Check that the Verse server is running."),
           ),
       },
       { label: "Move left", divider: true, disabled: index <= 1, onSelect: () => move(index - 1) },

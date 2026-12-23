@@ -16,15 +16,15 @@ Listeners on iPhone who want the original lyrics of a song plus a human translat
 
 ## Product Purpose
 
-Handline finds synced lyrics the way Lyrimuse does, then shows only translations written by people. Success is a listener reading the line being sung and a human translation of that line, without a machine translation filling the gap. When a source has word timing, the word being sung is marked as well. A listener can also add a translation they chose, line by line or by pasting a full translation that is matched to the lyric lines.
+Verse finds synced lyrics the way Lyrimuse does, then shows only translations written by people. Success is a listener reading the line being sung and a human translation of that line, without a machine translation filling the gap. When a source has word timing, the word being sung is marked as well. A listener can also add a translation they chose, line by line or by pasting a full translation that is matched to the lyric lines.
 
 ## Positioning
 
-Lyrics apps often fall back to machine translation when a source has none. Handline refuses that fallback. If no human translation is found in the chosen language, the original lyrics stay, and the app says so.
+Lyrics apps often fall back to machine translation when a source has none. Verse refuses that fallback. If no human translation is found in the chosen language, the original lyrics stay, and the app says so.
 
 ## Operating Context
 
-Used while a song plays in Spotify. On this Mac, Handline connects to the local Spotify app, reads the current track and playhead, and follows that song. The lyrics screen is the whole app. Settings in the top left hold translation language, type, appearance, a saved-translations page, and Gemini matching. The three-dot menu in the top right holds lyric source, a saved-lyrics menu, and a timing offset. Share sits as an icon by the song name. Playback stays in Spotify. Handline does not stream or download catalog audio.
+Used while a song plays in Spotify. On this Mac, Verse connects to the local Spotify app, reads the current track and playhead, and follows that song. The lyrics screen is the whole app. Settings in the top left hold translation language, type, appearance, a saved-translations page, and Gemini matching. The three-dot menu in the top right holds lyric source, a saved-lyrics menu, and a timing offset. Share sits as an icon by the song name. Playback stays in Spotify. Verse does not stream or download catalog audio.
 
 ## Capabilities and Constraints
 
@@ -59,7 +59,7 @@ Used while a song plays in Spotify. On this Mac, Handline connects to the local 
 
 ## Brand Commitments
 
-Name: Handline. Voice is plain and specific. No machine-translation claims.
+Name: Verse. Voice is plain and specific. No machine-translation claims.
 
 ## Evidence on Hand
 

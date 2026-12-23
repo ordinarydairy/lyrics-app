@@ -21,7 +21,7 @@ type Props = {
   onArrange: (items: Item[], folder: string | null, anchor: Anchor) => void;
   onTagDialog: (items: Item[]) => void;
   onRenameTag: (from: string, to: string | null) => void;
-  handlineCount: number;
+  verseCount: number;
   onOpen: (id: string) => void;
   onAdd: (folder: string | null) => void;
   onAddAlbum: (folder: string | null) => void;
@@ -33,7 +33,7 @@ type Props = {
   onExport: (items: Item[]) => void;
   onDelete: (items: Item[]) => void;
   onImportFiles: (files: FileList) => void;
-  onImportHandline: () => void;
+  onImportVerse: () => void;
   onGeminiKey: () => void;
 };
 
@@ -275,10 +275,10 @@ export function LibraryPanel(props: Props) {
     { label: "Choose files", onSelect: () => files.current?.click() },
     { label: "Choose a folder", onSelect: () => folderFiles.current?.click() },
     {
-      label: props.handlineCount === 1 ? "Copy 1 song from Handline" : `Copy ${props.handlineCount} songs from Handline`,
-      disabled: !props.handlineCount,
+      label: props.verseCount === 1 ? "Copy 1 song from Verse" : `Copy ${props.verseCount} songs from Verse`,
+      disabled: !props.verseCount,
       divider: true,
-      onSelect: props.onImportHandline,
+      onSelect: props.onImportVerse,
     },
   ];
   const picker = (input: HTMLInputElement) => {

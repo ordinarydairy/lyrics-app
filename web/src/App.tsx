@@ -572,9 +572,9 @@ function FontMenu({
 }
 
 export function App() {
-  const [onboarded, setOnboarded] = useState(() => localStorage.getItem("handline.onboarded") === "1");
+  const [onboarded, setOnboarded] = useState(() => localStorage.getItem("verse.onboarded") === "1");
   const [onboardStep, setOnboardStep] = useState(0);
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("handline.lang") as Lang) || "en");
+  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem("verse.lang") as Lang) || "en");
   const [preferredSource, setPreferredSource] = useState("auto");
   const [song, setSong] = useState<Song | null>(null);
   const [loading, setLoading] = useState(false);
@@ -634,14 +634,14 @@ export function App() {
   const editRef = useRef(false);
 
   const live = solo ? null : now;
-  /** No Spotify song drives the lyrics, so Handline keeps its own playhead. */
+  /** No Spotify song drives the lyrics, so Verse keeps its own playhead. */
   const local = Boolean(song) && !live?.track_id;
   const hasTiming = Boolean(song?.lines.some((line) => line.time_ms != null));
   const playDur =
     live?.duration_secs || (solo ? 0 : audioDuration) || (song ? song.duration_secs || lastTime(song) : 0);
 
   useEffect(() => {
-    document.title = "Handline";
+    document.title = "Verse";
     setSavedTranslations(listSavedTranslations());
   }, []);
 
@@ -1213,7 +1213,7 @@ export function App() {
   }
 
   function finishOnboarding() {
-    localStorage.setItem("handline.onboarded", "1");
+    localStorage.setItem("verse.onboarded", "1");
     setOnboarded(true);
   }
 
@@ -1365,7 +1365,7 @@ export function App() {
   function changeLanguage(next: Lang) {
     setLang(next);
     langRef.current = next;
-    localStorage.setItem("handline.lang", next);
+    localStorage.setItem("verse.lang", next);
     const current = nowRef.current;
     if (current?.title && !soloRef.current) {
       loadingTrack.current = trackKey(current);
@@ -1508,12 +1508,12 @@ export function App() {
         <div className="phone">
           <section className="screen">
             <div className="onboard">
-              <p className="wordmark">Handline</p>
+              <p className="wordmark">Verse</p>
               <h1>{step === 0 ? "Human translations only" : "Translation language"}</h1>
               <p className="lede">
                 {step === 0
-                  ? "If a lyric library has a translation a person wrote, Handline shows it. If not, the original stays."
-                  : "Handline prefers a human translation in this language. It will not machine-translate to fill a gap."}
+                  ? "If a lyric library has a translation a person wrote, Verse shows it. If not, the original stays."
+                  : "Verse prefers a human translation in this language. It will not machine-translate to fill a gap."}
               </p>
               {step === 1 && (
                 <SegmentedControl
@@ -1716,13 +1716,13 @@ export function App() {
                 }
                 text={
                   !now
-                    ? "Handline is checking the Spotify app on this Mac."
+                    ? "Verse is checking the Spotify app on this Mac."
                     : !now.available
-                      ? "Install Spotify on this Mac. Handline follows the song playing there."
+                      ? "Install Spotify on this Mac. Verse follows the song playing there."
                       : !now.running
-                        ? "Open Spotify and play a song. Handline follows that playhead."
+                        ? "Open Spotify and play a song. Verse follows that playhead."
                         : now.track_id
-                          ? "Handline is looking up lyrics for the current Spotify song."
+                          ? "Verse is looking up lyrics for the current Spotify song."
                           : "Play a song in Spotify to see its lyrics."
                 }
                 action={
@@ -2286,7 +2286,7 @@ export function App() {
                   <h2>Gemini matching</h2>
                   <TextField
                     label="Gemini API key"
-                    hint="Used only to assign pasted lines to lyric lines. Handline does not machine-translate."
+                    hint="Used only to assign pasted lines to lyric lines. Verse does not machine-translate."
                     type="password"
                     autoComplete="off"
                     value={geminiKey}

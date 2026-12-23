@@ -1,9 +1,9 @@
 import type { Playlist, SavedAlbum, SavedArtist, TrackHit } from "./types";
 
-const SAVED_SONGS = "handline.saved.songs";
-const SAVED_ALBUMS = "handline.saved.albums";
-const SAVED_ARTISTS = "handline.saved.artists";
-const PLAYLISTS = "handline.playlists";
+const SAVED_SONGS = "verse.saved.songs";
+const SAVED_ALBUMS = "verse.saved.albums";
+const SAVED_ARTISTS = "verse.saved.artists";
+const PLAYLISTS = "verse.playlists";
 
 function readJson<T>(key: string, fallback: T): T {
   try {

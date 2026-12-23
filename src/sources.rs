@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-const UA: &str = "Handline/0.1 (personal lyrics reader; human translations only)";
+const UA: &str = "Verse/0.1 (personal lyrics reader; human translations only)";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct TrackHit {

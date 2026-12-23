@@ -64,14 +64,14 @@ impl SpectrumHub {
 }
 
 fn helper_path() -> Option<PathBuf> {
-    if let Ok(explicit) = env::var("HANDLINE_SPECTRUM") {
+    if let Ok(explicit) = env::var("VERSE_SPECTRUM") {
         let path = PathBuf::from(explicit);
         if path.exists() {
             return Some(path);
         }
     }
     let exe = env::current_exe().ok()?;
-    let beside = exe.parent()?.join("handline-spectrum");
+    let beside = exe.parent()?.join("verse-spectrum");
     if beside.exists() {
         return Some(beside);
     }

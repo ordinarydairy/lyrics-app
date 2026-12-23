@@ -1,8 +1,8 @@
 import { isInstrumentalLyric } from "./instrumental";
 import type { LyricLine, Song } from "./types";
 
-const STORE_PREFIX = "handline.translation.";
-const OVERRIDE_PREFIX = "handline.savedOverride.";
+const STORE_PREFIX = "verse.translation.";
+const OVERRIDE_PREFIX = "verse.savedOverride.";
 const LRC_LINE = /^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
 const LRC_META = /^\[(ti|ar|al|by|offset|re|ve|length):/i;
 const CREDIT_LINE =
@@ -431,7 +431,7 @@ function normalizeSongText(value: string | null | undefined) {
     .trim();
 }
 
-const GEMINI_KEY = "handline.gemini";
+const GEMINI_KEY = "verse.gemini";
 
 export function readGeminiKey() {
   return localStorage.getItem(GEMINI_KEY) || "";

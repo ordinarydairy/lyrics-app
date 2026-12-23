@@ -1,5 +1,5 @@
 [package]
-name = "handline"
+name = "verse"
 version = "0.1.0"
 edition = "2021"
 description = "iPhone lyrics app that shows only human-made translations"

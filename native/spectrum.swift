@@ -35,17 +35,17 @@ final class SpectrumTap {
     func start() throws {
         let processes = spotifyProcessObjects()
         if processes.isEmpty {
-            throw NSError(domain: "Handline", code: 1, userInfo: [NSLocalizedDescriptionKey: "Spotify audio is not available to tap"])
+            throw NSError(domain: "Verse", code: 1, userInfo: [NSLocalizedDescriptionKey: "Spotify audio is not available to tap"])
         }
         let description = CATapDescription(stereoMixdownOfProcesses: processes)
-        description.name = "Handline Spotify"
+        description.name = "Verse Spotify"
         description.isPrivate = true
         description.muteBehavior = .unmuted
 
         var createdTap = AudioObjectID(kAudioObjectUnknown)
         let tapStatus = AudioHardwareCreateProcessTap(description, &createdTap)
         guard tapStatus == noErr else {
-            throw NSError(domain: "Handline", code: Int(tapStatus), userInfo: [NSLocalizedDescriptionKey: "Spotify audio could not be tapped (\(tapStatus))"])
+            throw NSError(domain: "Verse", code: Int(tapStatus), userInfo: [NSLocalizedDescriptionKey: "Spotify audio could not be tapped (\(tapStatus))"])
         }
         tapID = createdTap
 
@@ -60,12 +60,12 @@ final class SpectrumTap {
             AudioObjectGetPropertyData(tapID, &uidAddress, 0, nil, &uidSize, pointer)
         }
         guard uidStatus == noErr else {
-            throw NSError(domain: "Handline", code: Int(uidStatus), userInfo: [NSLocalizedDescriptionKey: "Spotify tap UID could not be read"])
+            throw NSError(domain: "Verse", code: Int(uidStatus), userInfo: [NSLocalizedDescriptionKey: "Spotify tap UID could not be read"])
         }
 
         let aggregate: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Handline Spectrum",
-            kAudioAggregateDeviceUIDKey: "com.handline.spectrum.\(UUID().uuidString)",
+            kAudioAggregateDeviceNameKey: "Verse Spectrum",
+            kAudioAggregateDeviceUIDKey: "com.verse.spectrum.\(UUID().uuidString)",
             kAudioAggregateDeviceIsPrivateKey: 1,
             kAudioAggregateDeviceTapListKey: [
                 [
@@ -77,7 +77,7 @@ final class SpectrumTap {
         var createdDevice = AudioObjectID(kAudioObjectUnknown)
         let deviceStatus = AudioHardwareCreateAggregateDevice(aggregate as CFDictionary, &createdDevice)
         guard deviceStatus == noErr else {
-            throw NSError(domain: "Handline", code: Int(deviceStatus), userInfo: [NSLocalizedDescriptionKey: "Spectrum device could not be created (\(deviceStatus))"])
+            throw NSError(domain: "Verse", code: Int(deviceStatus), userInfo: [NSLocalizedDescriptionKey: "Spectrum device could not be created (\(deviceStatus))"])
         }
         deviceID = createdDevice
         sampleRate = readSampleRate(deviceID)
@@ -87,12 +87,12 @@ final class SpectrumTap {
             self?.consume(inputData)
         }
         guard procStatus == noErr, let createdProc else {
-            throw NSError(domain: "Handline", code: Int(procStatus), userInfo: [NSLocalizedDescriptionKey: "Spectrum listener could not start"])
+            throw NSError(domain: "Verse", code: Int(procStatus), userInfo: [NSLocalizedDescriptionKey: "Spectrum listener could not start"])
         }
         procID = createdProc
         let startStatus = AudioDeviceStart(deviceID, createdProc)
         guard startStatus == noErr else {
-            throw NSError(domain: "Handline", code: Int(startStatus), userInfo: [NSLocalizedDescriptionKey: "Spectrum device could not start"])
+            throw NSError(domain: "Verse", code: Int(startStatus), userInfo: [NSLocalizedDescriptionKey: "Spectrum device could not start"])
         }
     }
 

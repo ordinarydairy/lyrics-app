@@ -62,7 +62,7 @@ function SourceList({
   if (rows === "failed") {
     return (
       <p className="note">
-        The sources could not be reached. Check that the Handline server is running.{" "}
+        The sources could not be reached. Check that the Verse server is running.{" "}
         <button type="button" className="text-button" onClick={() => setAttempt((n) => n + 1)}>
           Try again
         </button>
@@ -195,7 +195,7 @@ export function AddSongDialog({
       setHits(null);
       choose(fromNow(now));
     } catch {
-      setNote("Handline could not read Spotify. Check that the Handline server is running.");
+      setNote("Verse could not read Spotify. Check that the Verse server is running.");
     }
   }
 
@@ -240,7 +240,7 @@ export function AddSongDialog({
         Use the song playing in Spotify
       </button>
       {note && <p className="note">{note}</p>}
-      {state === "failed" && <p className="note">Search did not work. Check that the Handline server is running, then search again.</p>}
+      {state === "failed" && <p className="note">Search did not work. Check that the Verse server is running, then search again.</p>}
       {list && !list.length && <p className="note">No songs found. Try the title in its original script.</p>}
       {list && list.length > 0 && (
         <ul className="hits">
@@ -411,7 +411,7 @@ export function ExportDialog({ songs, name, onClose }: { songs: Imported[]; name
           Original, translations and word times in one file
         </Check>
         <Check title=".json" checked={kinds.json} onChange={(json) => set({ json })}>
-          Everything, including folders. Opens in Gringoire and Handline
+          Everything, including folders. Opens in Gringoire and Verse
         </Check>
       </div>
       {untimed > 0 && (kinds.lrc || kinds.tr || kinds.ttml) && (
@@ -482,7 +482,7 @@ export function GeminiDialog({ onClose }: { onClose: () => void }) {
         autoComplete="off"
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        hint="Saved in this browser and shared with Handline."
+        hint="Saved in this browser and shared with Verse."
       />
     </Dialog>
   );

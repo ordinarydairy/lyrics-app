@@ -2,16 +2,16 @@ import SwiftUI
 import WebKit
 
 @main
-struct HandlineApp: App {
+struct VerseApp: App {
     var body: some Scene {
         WindowGroup {
-            HandlineWebView()
+            VerseWebView()
                 .ignoresSafeArea()
         }
     }
 }
 
-struct HandlineWebView: UIViewRepresentable {
+struct VerseWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let view = WKWebView()
         view.scrollView.contentInsetAdjustmentBehavior = .never
