@@ -10,7 +10,7 @@ struct VisualizerView: View {
         let player = app.player
         let shows = player.playing && !player.loading, moves = shows && !reduceMotion
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !moves)) { _ in
-            Bars(heights: reduceMotion ? SongSound.rest(at: 0) : app.sound?.heights(at: player.position) ?? SongSound.rest(at: player.position), level: shows ? 1 : 0, color: Color(app.theme.bar), base: base)
+            Bars(heights: reduceMotion ? SongSound.rest(at: 0) : app.listener.heights ?? app.sound?.heights(at: player.position) ?? SongSound.rest(at: player.position), level: shows ? 1 : 0, color: Color(app.theme.bar), base: base)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.6), value: shows)
         }
         .allowsHitTesting(false)

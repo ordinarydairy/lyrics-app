@@ -23,7 +23,12 @@ struct Secrets: Sendable {
             query[kSecValueData] = Data(value.utf8)
             query[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             // The widgets read the Spotify login too.
-            if let group = Container.group { query[kSecAttrAccessGroup] = group }
+            if let group = Container.group {
+                query[kSecAttrAccessGroup] = group
+                if SecItemAdd(query as CFDictionary, nil) == errSecSuccess { return }
+                // Better a login that only the app can read than none.
+                query[kSecAttrAccessGroup] = nil
+            }
             SecItemAdd(query as CFDictionary, nil)
         }
     )

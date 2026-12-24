@@ -77,14 +77,22 @@ struct WidgetLyrics {
     var cover: (String?) async -> CGImage? = { await Covers.shared.image($0, size: 120) }
     /// iOS stops a widget that thinks for too long.
     var patience = 12.0
+    /// False when the build did not give the app and the widget a place to share.
+    var canShare = true
 
     static func shared() -> WidgetLyrics {
         WidgetLyrics(
-            store: SavedStore(isReadOnly: true), prefs: Prefs(), spotify: Spotify(isGuest: true)
+            store: SavedStore(isReadOnly: true), prefs: Prefs(), spotify: Spotify(isGuest: true), canShare: Container.group != nil
         )
     }
 
     func plan() async -> WidgetPlan {
+        guard canShare else {
+            return .note("Verse", "This widget cannot reach the app. In Xcode, both targets need the same App Group.", now: .now, wait: nil)
+        }
+        if spotify.isLockedOut {
+            return .note("Verse", "Open Verse once, so that this widget can use your Spotify login.", now: .now, wait: 900)
+        }
         guard spotify.isConnected else {
             return .note("Verse", "Open Verse and log in to Spotify to see lyrics here.", now: .now, wait: nil)
         }

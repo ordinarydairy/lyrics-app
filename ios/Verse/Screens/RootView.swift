@@ -27,6 +27,7 @@ struct RootView: View {
             Button("OK") {}
         } message: { Text("The last change to a translation could not be saved. Free some storage and make it again.") }
         .onChange(of: phase, initial: true) { _, phase in
+            app.isOnScreen = phase == .active
             if phase != .active { app.player.writeTyped() }
             // The song keeps playing in Spotify, so there is nothing to follow while Verse is out of sight.
             if phase != .inactive { app.player.watch(phase == .active && app.prefs.onboarded) }
@@ -35,6 +36,7 @@ struct RootView: View {
         }
         .onChange(of: app.prefs.onboarded) { app.player.watch(app.prefs.onboarded) }
         .onChange(of: app.player.playing && phase == .active, initial: true) { _, on in Platform.keepAwake(on) }
+        .onChange(of: app.shouldListen, initial: true) { _, on in app.listener.listen(on) }
         .onOpenURL { url in
             guard url.isFileURL else { return app.finishLogIn(url) }
             Task {

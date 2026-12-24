@@ -68,7 +68,6 @@ struct SongSound: Codable, Equatable {
 enum SoundReader {
     private static let sampleRate = 22050.0
     private static let hop = 441
-    private static let size = 1024
 
     static func read(_ file: URL) throws -> SongSound? { measure(try samples(file)) }
 
@@ -121,39 +120,10 @@ enum SoundReader {
 
     /// The strength of every band in decibels, fifty times a second.
     private static func levels(_ samples: [Float]) -> [[Float]] {
-        guard samples.count > size, let fft = vDSP_create_fftsetup(10, FFTRadix(kFFTRadix2)) else { return [] }
-        defer { vDSP_destroy_fftsetup(fft) }
-        let half = size / 2
-        var window = [Float](repeating: 0, count: size)
-        vDSP_hann_window(&window, vDSP_Length(size), Int32(vDSP_HANN_NORM))
-        let low = 45.0, high = 10000.0
-        let edges = (0...SongSound.bands).map { low * pow(high / low, Double($0) / Double(SongSound.bands)) * Double(size) / sampleRate }
-        var out: [[Float]] = []
-        var part = [Float](repeating: 0, count: size)
-        var real = [Float](repeating: 0, count: half), imaginary = real, power = real
-        for start in stride(from: 0, through: samples.count - size, by: hop) {
-            samples.withUnsafeBufferPointer { vDSP_vmul($0.baseAddress! + start, 1, window, 1, &part, 1, vDSP_Length(size)) }
-            real.withUnsafeMutableBufferPointer { real in
-                imaginary.withUnsafeMutableBufferPointer { imaginary in
-                    var split = DSPSplitComplex(realp: real.baseAddress!, imagp: imaginary.baseAddress!)
-                    part.withUnsafeBytes { vDSP_ctoz($0.bindMemory(to: DSPComplex.self).baseAddress!, 2, &split, 1, vDSP_Length(half)) }
-                    vDSP_fft_zrip(fft, &split, 1, 10, FFTDirection(FFT_FORWARD))
-                    vDSP_zvmags(&split, 1, &power, 1, vDSP_Length(half))
-                }
-            }
-            out.append((0..<SongSound.bands).map { band in
-                // The lowest bands are narrower than one step of the measurement, so they take a share of it.
-                let from = edges[band], to = edges[band + 1]
-                var sum: Float = 0
-                var bin = Int(from)
-                while Double(bin) < to, bin < half {
-                    if bin > 0 { sum += power[bin] * Float(min(to, Double(bin + 1)) - max(from, Double(bin))) }
-                    bin += 1
-                }
-                return 10 * log10(sum + 1e-6)
-            })
+        guard let spectrum = Spectrum(sampleRate: sampleRate), samples.count > spectrum.size else { return [] }
+        return samples.withUnsafeBufferPointer { all in
+            stride(from: 0, through: samples.count - spectrum.size, by: hop).map { spectrum.levels(all.baseAddress! + $0) }
         }
-        return out
     }
 
     /// Turns the levels into bar heights. Each band uses its own range, so the high ones move as much as the bass.
@@ -215,5 +185,56 @@ enum SoundReader {
         // Most songs are made at a whole or half number of beats a minute. Being exact keeps the end of a song in time.
         let speed = 60 / best.beat, round = (speed * 2).rounded() / 2
         return abs(speed - round) < 0.08 ? 60 / round : best.beat
+    }
+}
+
+/// Splits a moment of sound into bands, from low to high.
+final class Spectrum: @unchecked Sendable {
+    /// How many samples a moment has.
+    let size: Int
+    private let half: Int, steps: vDSP_Length
+    private let setup: FFTSetup
+    private let edges: [Double]
+    private var window: [Float], part: [Float], real: [Float], imaginary: [Float], power: [Float]
+
+    init?(sampleRate: Double) {
+        steps = sampleRate > 30000 ? 11 : 10
+        size = 1 << steps
+        half = size / 2
+        guard let setup = vDSP_create_fftsetup(steps, FFTRadix(kFFTRadix2)) else { return nil }
+        self.setup = setup
+        window = [Float](repeating: 0, count: size)
+        vDSP_hann_window(&window, vDSP_Length(size), Int32(vDSP_HANN_NORM))
+        part = window
+        real = [Float](repeating: 0, count: half)
+        (imaginary, power) = (real, real)
+        let low = 45.0, high = min(10000, sampleRate * 0.45), bins = Double(size) / sampleRate
+        edges = (0...SongSound.bands).map { low * pow(high / low, Double($0) / Double(SongSound.bands)) * bins }
+    }
+
+    deinit { vDSP_destroy_fftsetup(setup) }
+
+    /// The strength of every band in decibels. Reads `size` samples.
+    func levels(_ samples: UnsafePointer<Float>) -> [Float] {
+        vDSP_vmul(samples, 1, window, 1, &part, 1, vDSP_Length(size))
+        real.withUnsafeMutableBufferPointer { real in
+            imaginary.withUnsafeMutableBufferPointer { imaginary in
+                var split = DSPSplitComplex(realp: real.baseAddress!, imagp: imaginary.baseAddress!)
+                part.withUnsafeBytes { vDSP_ctoz($0.bindMemory(to: DSPComplex.self).baseAddress!, 2, &split, 1, vDSP_Length(half)) }
+                vDSP_fft_zrip(setup, &split, 1, steps, FFTDirection(FFT_FORWARD))
+                vDSP_zvmags(&split, 1, &power, 1, vDSP_Length(half))
+            }
+        }
+        return (0..<SongSound.bands).map { band in
+            // The lowest bands are narrower than one step of the measurement, so they take a share of it.
+            let from = edges[band], to = edges[band + 1]
+            var sum: Float = 0
+            var bin = Int(from)
+            while Double(bin) < to, bin < half {
+                if bin > 0 { sum += power[bin] * Float(min(to, Double(bin + 1)) - max(from, Double(bin))) }
+                bin += 1
+            }
+            return 10 * log10(sum + 1e-6)
+        }
     }
 }

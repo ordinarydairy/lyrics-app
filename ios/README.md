@@ -38,6 +38,7 @@ Hold a finger on the Home Screen, choose **Edit**, then **Add Widget**, and pick
 - iOS refreshes a widget about 40 to 70 times a day and wants its changes drawn ahead. So each refresh reads the song in Spotify and the next three in the queue, and plans every change of line.
 - The widget does not notice when the listener skips, seeks or pauses in Spotify. Pressing its refresh button, or opening and leaving Verse, brings it back in time.
 - Apple advises five minutes between changes. Lines change much faster than that, so iOS may show some late.
+- If the widget keeps asking to log in, open Verse once and leave it. If it says it cannot reach the app, check **Signing & Capabilities**: both targets need the same App Group, ticked.
 - iOS does not let a widget hide. When nothing plays, it says so.
 
 ## Bring saved songs over
@@ -46,7 +47,7 @@ In the web app, open Saved translations, press Select, and save as JSON. Send th
 
 ## What is different from the web app
 
-- The background visualizer cannot listen to Spotify the way it does on the Mac, because iOS does not allow that. It plays the bars of the half-minute sample that Apple Music has of the song, over and over, in time with the beat. The title and artist are sent to Apple to find it. Songs without a sample get slow waves.
+- The background visualizer cannot listen to Spotify the way it does on the Mac, because iOS does not allow that. It plays the bars of the half-minute sample that Apple Music has of the song, over and over, in time with the beat. The title and artist are sent to Apple to find it. Songs without a sample get slow waves. With **Listen with the microphone** in Settings, the bars move with the real sound when the song plays out loud. Only the phone's own speaker counts: with headphones the microphone stays off. The sound is measured and dropped, never recorded or sent.
 - Gringoire stays on the Mac.
 - The menus use iOS lists and sheets.
 

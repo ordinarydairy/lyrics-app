@@ -30,6 +30,29 @@ func runVisualizer() {
     check("a sample of a second is refused", SoundReader.measure([Float](repeating: 0.1, count: 22050)) == nil)
     check("silence does not break the bars", SoundReader.measure([Float](repeating: 0, count: 22050 * 30))?.heights(at: 4).allSatisfy(\.isFinite) == true)
 
+    // The microphone hears the drum in a room with some noise, then only the room.
+    var seed: UInt64 = 7
+    func noise() -> Float {
+        seed = seed &* 6364136223846793005 &+ 1442695040888963407
+        return Float(seed >> 40) / Float(1 << 23) - 1
+    }
+    let room = (0..<22050 * 12).map { _ in noise() * 0.004 }, spectrum = Spectrum(sampleRate: 22050)!
+    func hear(_ sound: [Float]) -> (LiveMeter, [Double]) {
+        var meter = LiveMeter(), sums: [Double] = []
+        for start in stride(from: 0, to: sound.count - spectrum.size, by: 367) {
+            meter.hear(sound.withUnsafeBufferPointer { spectrum.levels($0.baseAddress! + start) }, after: 367.0 / 22050)
+            sums.append(meter.heights.reduce(0, +) / Double(SongSound.bands))
+        }
+        return (meter, sums)
+    }
+    for loudness in [Float(1), 0.1] {
+        let (meter, sums) = hear(zip(drum(128, first: 0.13), room).map { $0 * loudness + $1 })
+        let late = sums.suffix(240)
+        check("the microphone hears a song at volume \(loudness)", meter.isHearing && late.max()! > 0.35 && late.min()! < 0.15, "\(meter.movement) \(late.max()!) \(late.min()!)")
+    }
+    let (empty, still) = hear(room)
+    check("and knows an empty room from music", !empty.isHearing, "\(empty.movement) \(still.suffix(200).max()!)")
+
     func track(_ name: String, _ artist: String, _ secs: Double) -> SongSamples.Track {
         .init(trackName: name, artistName: artist, trackTimeMillis: secs * 1000, previewUrl: name)
     }
@@ -94,6 +117,9 @@ func runVisualizer() {
     check("without a login it asks for one", contents(out) == ["Verse"] && out.next == nil)
 
     // The app and a widget share one login, and Spotify takes each refresh token only once.
+    let stray = Spotify(defaults: store.defaults, secrets: memorySecrets(), isGuest: true) { try await server.answer($0) }
+    let locked = await widget(stray).plan()
+    if case .note(_, let text)? = locked.moments.first?.content { check("a login the widget cannot read is said so", text.contains("Open Verse once") && locked.next != nil, text) }
     let guest = Spotify(defaults: store.defaults, secrets: secrets, isGuest: true) { try await server.answer($0) }
     server.expired = true
     _ = try await spotify.now()

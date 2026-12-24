@@ -122,5 +122,7 @@
 	</array>
 	<key>VerseGroup</key>
 	<string>group.$(VERSE_ID)</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>The visualizer moves with the music that plays out loud. Nothing is recorded or sent.</string>
 </dict>
 </plist>

@@ -21,6 +21,8 @@ final class AppModel {
     private var coverTheme = Theme.light
     private var coverTint: RGB?
     private var signIn: SpotifySignIn?
+    var isOnScreen = false
+    let listener = SongListener()
     /// How the song sounds, for the visualizer.
     private(set) var sound: SongSound?
 
@@ -31,6 +33,7 @@ final class AppModel {
     convenience init() {
         Container.bringOver()
         let store = SavedStore(), prefs = Prefs(), spotify = Spotify()
+        spotify.share()
         self.init(store: store, prefs: prefs, spotify: spotify, player: Player(store: store, prefs: prefs, spotify: spotify), secrets: .keychain)
     }
 
@@ -77,6 +80,17 @@ final class AppModel {
         let found = await SongSamples.shared.sound(title: song.title, artist: song.artist, duration: player.live?.durationSecs ?? song.durationSecs)
         guard !Task.isCancelled, wanted == soundKey else { return }
         sound = found?.aligned(to: words)
+    }
+
+    // MARK: Listening
+
+    /// Only while the bars are on screen and Spotify plays, so the microphone is never on for nothing.
+    var shouldListen: Bool { isOnScreen && prefs.visualizer && prefs.listens && player.playing && player.live != nil && !player.editing }
+
+    func changeListening(_ on: Bool) async {
+        guard on else { return prefs.listens = false }
+        prefs.listens = await SongListener.mayListen()
+        if !prefs.listens { notice = "Verse may not use the microphone. You can allow it in the iPhone's Settings, under Apps, Verse." }
     }
 
     // MARK: Spotify

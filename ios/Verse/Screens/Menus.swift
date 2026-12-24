@@ -254,8 +254,13 @@ struct SettingsMenu: View {
                     .labelsHidden()
                 }
                 Toggle("Background visualizer", isOn: $prefs.visualizer)
+                if prefs.visualizer {
+                    Toggle("Listen with the microphone", isOn: Binding { prefs.listens } set: { on in Task { await app.changeListening(on) } })
+                }
             } header: { Text("Display") } footer: {
-                Text("The visualizer plays a sample of the song from Apple Music in time with its beat. iOS does not let Verse hear Spotify.")
+                Text(prefs.listens
+                    ? "The visualizer hears the song when it plays out loud. Nothing is recorded or sent. With headphones it uses a sample of the song from Apple Music."
+                    : "The visualizer uses a sample of the song from Apple Music, in time with its beat. With the microphone it moves with the real sound when the song plays out loud.")
             }
             Section {
                 SecureField("Gemini API key", text: $geminiKey)

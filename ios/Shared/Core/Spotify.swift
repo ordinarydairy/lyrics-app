@@ -84,6 +84,14 @@ final class Spotify {
         defaults.set(true, forKey: Self.connectedName)
     }
 
+    /// Stores the login again. Logins from before Verse had widgets are kept where only the app can read them.
+    func share() {
+        if let tokens { keep(tokens) }
+    }
+
+    /// The listener has logged in, but this part of the app cannot read the login.
+    var isLockedOut: Bool { !isConnected && defaults.bool(forKey: Self.connectedName) }
+
     private var kept: Session? {
         secrets.read(Self.tokenName).flatMap { try? JSONDecoder().decode(Session.self, from: Data($0.utf8)) }
     }
