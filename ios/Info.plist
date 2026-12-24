@@ -127,7 +127,14 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>screen-capture</string>
+		<string>location</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Verse does not need to know where you are. iOS only lets an app keep a Live Activity moving in the background while it follows a location, so Verse asks for a rough one and throws it away.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The visualizer moves with the music that plays out loud. Nothing is recorded or sent.</string>
 </dict>

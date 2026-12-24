@@ -75,6 +75,16 @@ struct SongSound: Codable, Equatable {
         return (atan2(y, x) / (2 * .pi) * beat, (x * x + y * y).squareRoot())
     }
 
+    /// Bars for a widget whose song has no sample. They are not the sound of the song, only a sign that it plays.
+    static func generic(at secs: Double) -> [Double] {
+        (0..<bands).map { band -> Double in
+            let x = Double(band)
+            let wave = 0.17 * sin(secs * 1.7 + x * 0.62) + 0.12 * sin(secs * 2.9 - x * 1.31) + 0.07 * sin(secs * 4.3 + x * 2.2)
+            // Low notes are usually the loudest.
+            return max(0.08, 0.5 - x * 0.008 + wave)
+        }
+    }
+
     /// Slow waves, for a song whose sound is not known.
     static func rest(at secs: Double) -> [Double] {
         (0..<bands).map { band -> Double in

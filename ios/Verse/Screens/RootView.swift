@@ -29,11 +29,15 @@ struct RootView: View {
         .onChange(of: phase, initial: true) { _, phase in
             app.isOnScreen = phase == .active
             if phase != .active { app.player.writeTyped() }
-            // The song keeps playing in Spotify, so there is nothing to follow while Verse is out of sight.
-            if phase != .inactive { app.player.watch(phase == .active && app.prefs.onboarded) }
+            // The song keeps playing in Spotify, so there is nothing to follow while Verse is out of sight, except for a
+            // Live Activity.
+            if phase != .inactive { app.player.watch((phase == .active || app.liveCard.isOn) && app.prefs.onboarded) }
             if phase != .inactive { app.phoneSound.isAway(phase == .background) }
             // The lyrics go on in the widgets from here.
             if phase == .background { Platform.refreshWidgets() }
+        }
+        .onChange(of: app.liveCard.isOn) { _, on in
+            if !on, phase == .background { app.player.watch(false) }
         }
         .onChange(of: app.prefs.onboarded) { app.player.watch(app.prefs.onboarded) }
         .onChange(of: app.player.playing && phase == .active, initial: true) { _, on in Platform.keepAwake(on) }

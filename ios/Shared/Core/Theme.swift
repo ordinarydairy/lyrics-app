@@ -5,6 +5,7 @@ struct RGB: Equatable {
     var r: Double, g: Double, b: Double
 
     init(_ r: Double, _ g: Double, _ b: Double) { (self.r, self.g, self.b) = (r, g, b) }
+    var hex: Int { [r, g, b].reduce(0) { $0 << 8 | Int(max(0, min(255, $1.rounded()))) } }
     init(hex: Int) { self.init(Double(hex >> 16 & 255), Double(hex >> 8 & 255), Double(hex & 255)) }
 
     func mixed(_ other: RGB, _ t: Double) -> RGB {

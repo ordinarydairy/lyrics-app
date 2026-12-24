@@ -14,7 +14,6 @@ struct WidgetFace: View {
     let family: WidgetFamily
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.widgetContentMargins) private var margins
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var theme: Theme { if case .song(let song, _, _) = entry.content { song.theme } else { entry.look.theme } }
 
@@ -39,24 +38,10 @@ struct WidgetFace: View {
     private var idle: Color { color(theme.idle, 0.6) }
     private var accent: Color { color(theme.accent, 0.85) }
 
-    // MARK: Visualizer
-
-    /// iOS moves the bars from one moment of the plan to the next. It allows an animation two seconds, which is how far
-    /// apart the moments are.
     private func visualizer(_ bars: [Double]) -> some View {
-        let tallest: CGFloat = family == .systemLarge ? 120 : 64
-        return HStack(alignment: .bottom, spacing: family == .systemSmall ? 2 : 4) {
-            ForEach(bars.indices, id: \.self) { band in
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(color(theme.bar, 0.3).opacity(0.42))
-                    .frame(height: max(4, tallest * bars[band]))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: tallest, alignment: .bottom)
-        .animation(reduceMotion ? nil : .easeInOut(duration: WidgetPlan.barStep), value: bars)
-        // Reaches the lower edge of the widget.
-        .padding(.bottom, -margins.bottom)
-        .accessibilityHidden(true)
+        SoundBars(bars: bars, tallest: family == .systemLarge ? 120 : 64, spacing: family == .systemSmall ? 2 : 4, color: color(theme.bar, 0.3).opacity(0.42))
+            // Reaches the lower edge of the widget.
+            .padding(.bottom, -margins.bottom)
     }
 
     // MARK: Lyrics
@@ -93,43 +78,16 @@ struct WidgetFace: View {
 
     /// The line being sung with as many of its neighbors as fit.
     private func lines(_ song: WidgetSong, _ now: Int?) -> some View {
-        let at = now ?? 0
-        let first = family == .systemLarge && song.isTimed ? max(0, at - 1) : at
-        let shown = song.rows[first..<min(song.rows.count, first + (family == .systemLarge ? 6 : 2))]
-        return ViewThatFits(in: .vertical) {
-            // Drops the last lines until the rest has room.
-            ForEach(Array(stride(from: shown.count, through: 1, by: -1)), id: \.self) { count in
-                VStack(alignment: entry.look.align.stack, spacing: family == .systemLarge ? 14 : 8) {
-                    ForEach(shown.prefix(count)) { pair($0, song, isNow: $0.id == now) }
-                }
-            }
+        let at = now ?? 0, isLarge = family == .systemLarge
+        let first = isLarge && song.isTimed ? max(0, at - 1) : at
+        let shown = song.rows[first..<min(song.rows.count, first + (isLarge ? 6 : 2))].map { row in
+            LiveLyrics.Line(text: row.line.original, translation: song.isTranslated && !row.isInstrumental ? row.line.translation : nil, at: lightsUp(row, song))
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: Alignment(horizontal: entry.look.align.stack, vertical: family == .systemSmall ? .center : .top))
-    }
-
-    private func pair(_ row: DisplayLine, _ song: WidgetSong, isNow: Bool) -> some View {
-        let align = entry.look.align
-        let size: CGFloat = isNow || family == .systemSmall ? (family == .systemLarge ? 20 : 17) : 15
-        return VStack(alignment: align.stack, spacing: 3) {
-            Text(row.line.original)
-                .font(entry.look.font.font(size))
-                .modifier(Lights(at: isNow ? nil : lightsUp(row, song), color: ink, idle: isNow ? ink : idle.opacity(0.8)))
-                .lineLimit(family == .systemSmall ? 3 : 2)
-                .minimumScaleFactor(0.75)
-                .environment(\.layoutDirection, readingDirection(row.line.original))
-            if song.isTranslated, !row.isInstrumental, let translation = row.line.translation {
-                Text(translation)
-                    .font(entry.look.font.font(13))
-                    .modifier(Lights(at: isNow ? nil : lightsUp(row, song), color: accent, idle: isNow ? accent : muted.opacity(0.8)))
-                    .widgetAccentable(isNow)
-                    .lineLimit(family == .systemSmall ? 3 : 2)
-                    .minimumScaleFactor(0.85)
-                    .environment(\.layoutDirection, readingDirection(translation))
-            }
-        }
-        .multilineTextAlignment(align.text)
-        .frame(maxWidth: .infinity, alignment: align.frame)
-        .accessibilityElement(children: .combine)
+        return LyricStack(
+            lines: shown, now: now.map { $0 - first }, align: entry.look.align, font: entry.look.font,
+            ink: ink, idle: idle, accent: accent, muted: muted,
+            size: isLarge ? 20 : 17, spacing: isLarge ? 14 : 8, most: family == .systemSmall ? 3 : 2
+        )
     }
 
     /// When a line that is still to come is sung.
@@ -153,9 +111,33 @@ struct WidgetFace: View {
     }
 }
 
+/// The visualizer. iOS moves the bars from one moment to the next. It allows an animation two seconds, which is how far
+/// apart the moments of a widget are.
+struct SoundBars: View {
+    let bars: [Double]
+    let tallest: CGFloat, spacing: CGFloat
+    let color: Color
+    /// Nil shares out the whole width.
+    var width: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: spacing) {
+            ForEach(bars.indices, id: \.self) { band in
+                RoundedRectangle(cornerRadius: width.map { $0 / 2 } ?? 3, style: .continuous)
+                    .fill(color)
+                    .frame(width: width, height: max(width ?? 4, tallest * bars[band]))
+            }
+        }
+        .frame(maxWidth: width == nil ? .infinity : nil, minHeight: tallest, maxHeight: tallest, alignment: .bottom)
+        .animation(reduceMotion ? nil : .easeInOut(duration: WidgetPlan.barStep), value: bars)
+        .accessibilityHidden(true)
+    }
+}
+
 /// Text that takes its color at an exact moment. iOS often shows the next moment of a widget's plan seconds late, but it
 /// runs the progress bars in a widget by itself and on time. So a bar that fills in a third of a second uncovers the color.
-private struct Lights: ViewModifier {
+struct Lights: ViewModifier {
     let at: Date?
     let color: Color
     let idle: Color

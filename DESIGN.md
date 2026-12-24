@@ -183,7 +183,7 @@ Buttons and search fields are pills. Tags are 5px rounded rectangles. The deskto
 - The background visualizer shows the song's own sound, from the iPhone's own sound or the microphone when the listener allows it, or from a sample, in time with its beat and in the cover's color. It keeps moving while lyrics load, sinks away when the song stops, and stays still with Reduce Motion
 - Menus are iOS lists in sheets, set in the system font. The picked row has a pale wash of the accent and a tick. Lyrics options opens at half height so the lyrics stay in view
 - Share sits in Lyrics options
-- Widgets use the lyrics screen's gradient, font, alignment and colors. The current pair is largest, its translation takes the accent, and neighbors are dropped before anything is cut. Bars stand on the lower edge behind the text, in the visualizer's color. On a tinted Home Screen, strength of text replaces color
+- Widgets use the lyrics screen's gradient, font, alignment and colors. The current pair is largest, its translation takes the accent, and the next line always stays in view: far neighbors are dropped first, then the text gets smaller. The Live Activity looks like the medium widget; the Dynamic Island is black with white text and the cover's color. Bars stand on the lower edge behind the text, in the visualizer's color. On a tinted Home Screen, strength of text replaces color
 - After the listener scrolls away, a pill offers the way back to the current line
 - Fields in the editor are pale instead of card-colored, so a long list stays light
 

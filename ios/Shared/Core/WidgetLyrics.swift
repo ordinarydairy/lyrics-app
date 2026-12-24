@@ -13,6 +13,13 @@ struct WidgetSong {
     var theme: Theme
     /// How the song sounds, for the bars.
     var sound: SongSound?
+    /// False when the listener turned the visualizer off.
+    var hasBars = false
+
+    /// How tall the bars are from a moment of the song on.
+    func bars(at secs: Double) -> [Double]? {
+        hasBars ? sound?.peak(at: secs, for: WidgetPlan.barStep) ?? SongSound.generic(at: secs) : nil
+    }
 
     var isTimed: Bool { rows.contains { $0.line.timeMs != nil } }
     /// The row being sung at a time in the song, or nil before the first one.
@@ -54,7 +61,7 @@ struct WidgetPlan {
         for song in songs {
             let end = start + max(1, song.durationSecs), from = max(start, now)
             guard end > now else { start = end; continue }
-            func add(_ date: Date, _ row: Int?) { moments.append(WidgetMoment(date: date, content: .song(song, row: row, playing: true), start: start, bars: song.sound?.peak(at: date.timeIntervalSince(start), for: barStep))) }
+            func add(_ date: Date, _ row: Int?) { moments.append(WidgetMoment(date: date, content: .song(song, row: row, playing: true), start: start, bars: song.bars(at: date.timeIntervalSince(start)))) }
             add(from, song.row(at: Int(from.timeIntervalSince(start) * 1000)))
             for row in song.rows {
                 guard let time = row.line.timeMs else { continue }
@@ -78,12 +85,12 @@ struct WidgetPlan {
         var out: [WidgetMoment] = [], room = mostWithBars - moments.count
         for (i, moment) in moments.enumerated() {
             out.append(moment)
-            guard case .song(let song, _, _) = moment.content, let sound = song.sound, let start = moment.start else { continue }
+            guard case .song(let song, _, _) = moment.content, song.hasBars, let start = moment.start else { continue }
             let next = i + 1 < moments.count ? moments[i + 1].date : end
             var date = moment.date + barStep
             while room > 0, next.timeIntervalSince(date) >= barStep {
                 var more = moment
-                (more.date, more.bars) = (date, sound.peak(at: date.timeIntervalSince(start), for: barStep))
+                (more.date, more.bars) = (date, song.bars(at: date.timeIntervalSince(start)))
                 out.append(more)
                 room -= 1
                 date += barStep
@@ -201,7 +208,7 @@ struct WidgetLyrics {
             title: next.title, artist: next.artist, rows: player.rows, isTranslated: player.song?.isTranslated == true, offsetMs: player.offsetMs,
             durationSecs: next.durationSecs ?? player.duration, cover: image,
             theme: .chosen(prefs.appearance, cover: image.flatMap(Theme.cover) ?? .light, tint: image.flatMap(Theme.tint)),
-            sound: heard
+            sound: heard, hasBars: prefs.visualizer
         )
     }
 }

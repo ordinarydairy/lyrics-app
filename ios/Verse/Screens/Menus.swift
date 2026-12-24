@@ -152,6 +152,16 @@ struct OptionsMenu: View {
             if player.live != nil || player.opened != nil {
                 Section { Button("Reload lyrics") { dismiss(); player.reload() } }
             }
+            if player.live != nil || app.liveCard.isOn {
+                Section {
+                    Button(app.liveCard.isOn ? "Stop Live Activity" : "Start Live Activity") {
+                        if app.liveCard.isOn { app.liveCard.stop() } else { app.liveCard.start(app) }
+                    }
+                } header: { Text("Lock Screen") } footer: {
+                    Text(app.liveCard.isOn ? "The lyrics are on the Lock Screen and in the Dynamic Island. They stop after ten minutes without music."
+                        : "Shows the lyrics on the Lock Screen and in the Dynamic Island. iOS asks for your location, because that is what lets Verse go on in the background. Verse uses a rough one and does not keep or send it.")
+                }
+            }
             if PhoneSound.way != nil, app.prefs.visualizer, player.live != nil {
                 Section { PhoneSoundButton() } header: { Text("Visualizer") } footer: {
                     Text(app.phoneSound.isOn ? "The bars move with the song itself." : "The bars move with the song itself, also with headphones. \(PhoneSoundButton.help)")

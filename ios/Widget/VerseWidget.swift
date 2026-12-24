@@ -5,7 +5,12 @@ import WidgetKit
 @main
 struct VerseWidgets: WidgetBundle {
     init() { LyricFont.register() }
-    var body: some Widget { LyricsWidget() }
+    var body: some Widget {
+        LyricsWidget()
+        #if canImport(ActivityKit) && !targetEnvironment(macCatalyst)
+        LyricsActivityWidget()
+        #endif
+    }
 }
 
 struct LyricsWidget: Widget {
@@ -56,11 +61,7 @@ struct LyricsProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<LyricsEntry>) -> Void) {
         Task { @MainActor in
-            var (entries, next) = await Self.entries()
-            if context.family == .systemSmall {
-                // It has room for one line, so none can light up before iOS gets to it. Changing early makes up for some of that.
-                for i in entries.indices.dropFirst() { entries[i].date = max(entries[i - 1].date, entries[i].date - 0.6) }
-            }
+            let (entries, next) = await Self.entries()
             completion(Timeline(entries: entries, policy: next.map { .after($0) } ?? .never))
         }
     }

@@ -18,12 +18,15 @@ final class AppModel {
     /// What came of files that were opened from another app.
     var notice: String?
     private(set) var cover: CGImage?
+    /// The address that `cover` came from.
+    @ObservationIgnored private(set) var shownCover: String?
     private var coverTheme = Theme.light
     private var coverTint: RGB?
     private var signIn: SpotifySignIn?
     var isOnScreen = false
     let listener = SongListener()
     let phoneSound = PhoneSound()
+    let liveCard = LiveCard()
     /// How the song sounds, for the visualizer.
     private(set) var sound: SongSound?
     @ObservationIgnored private var soundName: String?
@@ -37,6 +40,7 @@ final class AppModel {
         Container.bringOver()
         let store = SavedStore(), prefs = Prefs(), spotify = Spotify()
         spotify.share()
+        LiveCard.clear()
         self.init(store: store, prefs: prefs, spotify: spotify, player: Player(store: store, prefs: prefs, spotify: spotify, library: KeptLyrics().keeping(Engine.shared)), secrets: .keychain)
     }
 
@@ -60,6 +64,7 @@ final class AppModel {
         let image = await Covers.shared.image(wanted)
         guard !Task.isCancelled, wanted == coverUrl else { return }
         show(cover: image)
+        shownCover = wanted
     }
 
     func show(cover image: CGImage?) {
@@ -140,6 +145,7 @@ final class AppModel {
         spotify.disconnect()
         player.watch(false)
         phoneSound.stop()
+        liveCard.stop()
         Platform.refreshWidgets()
     }
 

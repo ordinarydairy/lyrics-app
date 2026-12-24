@@ -149,6 +149,50 @@ private actor Tally {
     func add() { count += 1 }
 }
 
+private func liveActivity(_ start: Date) throws {
+    let rows = (0..<5).map { DisplayLine(id: $0, line: LyricLine(timeMs: $0 * 4000, original: "line \($0)", translation: "said \($0)"), songIndex: $0, isInstrumental: false) }
+    var one = LiveLyrics()
+    one.take(rows, now: 1, isTranslated: true, start: start, offsetMs: 500)
+    same("a Live Activity holds the line being sung and the next two", one.lines.map(\.text), ["line 1", "line 2", "line 3"])
+    same("with the moment each is sung", one.lines.map { $0.at?.timeIntervalSince(start) }, [nil, 8.5, 12.5])
+    same("and their translations", one.lines.map(\.translation), ["said 1", "said 2", "said 3"])
+    var early = LiveLyrics()
+    early.take(rows, now: nil, isTranslated: false, start: start, offsetMs: 0)
+    check("before the first line every line is still to come", !early.isSinging && early.lines[0].at == start && early.lines[0].translation == nil)
+    var end = LiveLyrics()
+    end.take(rows, now: 4, isTranslated: true, start: start, offsetMs: 0)
+    same("the last line stands alone", end.lines.map(\.text), ["line 4"])
+
+    // The longest lines there could be, in letters that take three bytes, with marks that JSON writes as two.
+    let long = [String(repeating: "夜", count: 900), String(repeating: "\"/", count: 900)]
+    var big = LiveLyrics()
+    big.take((0..<3).map { DisplayLine(id: $0, line: LyricLine(timeMs: $0 * 4000, original: long[$0 % 2], translation: long[1]), songIndex: $0, isInstrumental: false) }, now: 0, isTranslated: true, start: start, offsetMs: 0)
+    (big.title, big.artist, big.cover) = (LiveLyrics.cut(long[1], to: 120), LiveLyrics.cut(long[0], to: 120), String(repeating: "a", count: 68))
+    big.bars = Array(repeating: 100, count: SongSound.bands)
+    big.paint(.dark)
+    big = big.fitted()
+    let size = try JSONEncoder().encode(big).count
+    check("no song is too long for iOS", size <= LiveLyrics.mostBytes && big.lines.count >= 2, "\(size) \(big.lines.count)")
+    let theme = Theme.dark.tinted(RGB(200, 40, 90)), back = { var it = LiveLyrics(); it.paint(theme); return it.theme }()
+    check("colors arrive the way they were sent", abs(back.accent.r - theme.accent.r) < 1 && abs(back.bar.g - theme.bar.g) < 1 && abs(back.from.b - theme.from.b) < 1)
+
+    var pace = LivePace()
+    check("the first update goes out", pace.isDue(one, now: start))
+    pace.send(one, now: start)
+    var next = LiveLyrics()
+    next.take(rows, now: 2, isTranslated: true, start: start, offsetMs: 500)
+    check("a line that comes too soon waits", !pace.isDue(next, now: start + 1) && pace.isDue(next, now: start + 2))
+    var same = one
+    same.lines[1].at = one.lines[1].at! + 0.1
+    check("a small shift of the clock is no change", !pace.isDue(same, now: start + 5) && pace.isDue(same, now: start + 21))
+    same.lines[1].at = one.lines[1].at! + 1
+    check("a jump in the song is one", pace.isDue(same, now: start + 5))
+    var moved = one
+    moved.bars = [1, 2]
+    check("bars wait three seconds", !pace.isDue(moved, now: start + 2.5) && pace.isDue(moved, now: start + 3))
+    check("and do not hold up the next line", !pace.isDue(moved, now: start + 7))
+}
+
 @MainActor func runWidgets() async throws {
     let start = Date(timeIntervalSince1970: 1000)
     func song(_ title: String, offset: Int = 0) -> WidgetSong {
@@ -171,13 +215,21 @@ private actor Tally {
     // Bars change every two seconds, but never within two seconds of the next line.
     let drums = SoundReader.measure(drum(120, first: 0.1))!
     var loud = song("A")
-    loud.sound = drums
+    (loud.sound, loud.hasBars) = (drums, true)
     let barred = WidgetPlan.playing([loud], position: 0, now: start)
     same("bars move while a line lasts", Array(told(barred).prefix(8)), ["0.0 A -", "1.0 A 0", "3.0 A 1", "5.0 A 2", "7.0 A 2", "9.0 A 2", "11.0 A 2", "13.0 A 2"])
     check("and leave room before the next one", zip(barred.moments, barred.moments.dropFirst()).allSatisfy { $1.date.timeIntervalSince($0.date) >= 1 } && barred.next == start + 61)
     check("every moment of a song has bars", barred.moments.dropLast().allSatisfy { $0.bars?.count == SongSound.bands && $0.start == start } && barred.moments.last!.bars == nil)
+    var unknown = song("A")
+    same("no bars with the visualizer off", WidgetPlan.playing([unknown], position: 0, now: start).moments.compactMap(\.bars).count, 0)
+    unknown.hasBars = true
+    let plain = WidgetPlan.playing([unknown], position: 0, now: start)
+    same("a song without a sample has bars at the same moments", told(plain), told(barred))
+    check("and they move", plain.moments.dropLast().allSatisfy { $0.bars?.count == SongSound.bands } && plain.moments[4].bars != plain.moments[5].bars)
+    check("generic bars stay in their space", stride(from: 0.0, to: 600, by: 0.37).allSatisfy { SongSound.generic(at: $0).allSatisfy { 0.04...1 ~= $0 } })
     let many = WidgetPlan.playing((0..<40).map { _ in loud }, position: 0, now: start)
     check("bars do not take the place of lines", many.moments.count == WidgetPlan.mostWithBars && Set(told(many)).count == many.moments.count && told(many).contains { $0.hasPrefix("2345.0 ") }, "\(many.moments.count)")
+    try liveActivity(start)
     let shifted = song("B", offset: 500)
     same("a line lights up when it is sung", shifted.start(of: shifted.rows[1]), 3.5)
 

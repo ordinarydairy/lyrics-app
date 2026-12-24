@@ -37,11 +37,21 @@ Hold a finger on the Home Screen, choose **Edit**, then **Add Widget**, and pick
 
 - iOS refreshes a widget about 40 to 70 times a day and wants its changes drawn ahead. So each refresh reads the song in Spotify and the next three in the queue, and plans every change of line.
 - The widget does not notice when the listener skips, seeks or pauses in Spotify. Pressing its refresh button, or opening and leaving Verse, brings it back in time.
-- Apple advises five minutes between changes. Lines change much faster than that, so iOS shows some a second or two late. The lines to come therefore light up by themselves, with a timer that iOS runs on time. The small widget has room for one line, so it changes a little early instead.
-- The bars come from the song's Apple Music sample, like in the app. iOS lets them move every two seconds at most, so they follow how loud the song is and not its beat. They need **Background visualizer** in Settings, and a widget draws none for a song without a sample.
+- Apple advises five minutes between changes. Lines change much faster than that, so iOS shows some a second or two late. The lines to come therefore light up by themselves, with a timer that iOS runs on time. The next line is always in view for that. With a translation there is less room, so the text gets smaller, and the next line waits for its translation until it is sung.
+- The bars come from the song's Apple Music sample, like in the app. iOS lets them move every two seconds at most, so they follow how loud the song is and not its beat. A song without a sample gets generic bars, which only show that it plays. All bars need **Background visualizer** in Settings.
 - A widget waits up to 2.5 seconds for the next songs. Those that take longer come with its next refresh.
 - If the widget keeps asking to log in, open Verse once and leave it. If it says it cannot reach the app, check **Signing & Capabilities**: all three targets need the same App Group, ticked.
 - iOS does not let a widget hide. When nothing plays, it says so.
+
+## The Live Activity
+
+**Start Live Activity** in the song's 3 dots menu puts the lyrics and the visualizer on the Lock Screen and in the Dynamic Island. It goes on from song to song. It ends with **Stop Live Activity**, when it is swiped away, after ten minutes without music, or after the eight hours that iOS allows.
+
+- Verse has no server, so the app itself has to keep running to send each line. iOS stops an app soon after it leaves the screen, and other lyric apps report that it takes no Live Activity updates from one that stays awake by playing sound. So Verse follows a location, as rough as iOS offers, and ignores it. The first start asks for that permission, iOS shows its location sign meanwhile, and it uses some battery. `StayAwake.swift` does this.
+- Without the permission the lyrics stop soon after Verse leaves the screen, and the Live Activity says to open Verse.
+- In the iPhone's **Settings**, **Apps**, **Verse**, **Live Activities**, turn on **More Frequent Updates**. Without it iOS may hold the lines back.
+- Updates go out at least two seconds apart, because iOS holds back an app that sends more. The next line lights up by itself on time, like in the widget. Bars move every three seconds.
+- App Review is likely to refuse an app that follows a location only to stay awake. For the App Store, updates would have to come from a server through Apple's push service.
 
 ## The visualizer
 
@@ -77,7 +87,7 @@ In the web app, open Saved translations, press Select, and save as JSON. Send th
 | --- | --- |
 | `Shared/Core` | What the app and the widget both use: songs, saved translations, files, paste matching, Spotify and the player. No screens |
 | `Verse/Screens` | The SwiftUI screens |
-| `Widget` | The Home Screen widget |
+| `Widget` | The Home Screen widget and the Live Activity |
 | `Sound` | The extension that measures the iPhone's sound |
 | `Live` | Turns live sound into bars. Used by all three targets |
 | `Shared/VerseEngine.h` | How Swift calls the Rust engine |

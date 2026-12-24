@@ -24,4 +24,20 @@ actor Covers {
         kept.setObject(Box(image), forKey: name)
         return image
     }
+
+    /// Writes a small copy of a cover, which a Live Activity can show. iOS may refuse one with a larger picture.
+    static func write(_ image: CGImage, to file: URL, size: Int = 96) -> Bool {
+        let folder = file.deletingLastPathComponent(), files = FileManager.default
+        try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Only the song that plays needs one.
+        for old in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] { try? files.removeItem(at: old) }
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let context = CGContext(
+            data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ) else { return false }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+        guard let small = context.makeImage(), let out = CGImageDestinationCreateWithURL(file as CFURL, "public.jpeg" as CFString, 1, nil) else { return false }
+        CGImageDestinationAddImage(out, small, nil)
+        return CGImageDestinationFinalize(out)
+    }
 }
