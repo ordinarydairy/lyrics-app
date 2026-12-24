@@ -1,3 +1,5 @@
+import AVFoundation
+import CoreMedia
 import Foundation
 
 /// Half a minute of a drum at a steady speed, over a quiet hum.
@@ -51,6 +53,86 @@ func runVisualizer() {
         check("the microphone hears a song at volume \(loudness)", meter.isHearing && late.max()! > 0.35 && late.min()! < 0.15, "\(meter.movement) \(late.max()!) \(late.min()!)")
     }
     let (empty, still) = hear(room)
+    // The same sound the way iOS hands it over: two channels, in pieces of 20 ms, some of them late.
+    let live = LiveSound(), tune = drum(128, first: 0.13)
+    check("nothing is heard before the sound starts", live.heights() == nil && !live.isAnything)
+    func piece(_ start: Int, apart: Bool) -> CMSampleBuffer {
+        let part = Array(tune[start..<start + 441])
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 22050, channels: 2, interleaved: !apart)!
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 441)!
+        buffer.frameLength = 441
+        for i in 0..<441 {
+            if apart { (buffer.floatChannelData![0][i], buffer.floatChannelData![1][i]) = (part[i] * 2, 0) }
+            else { (buffer.floatChannelData![0][i * 2], buffer.floatChannelData![0][i * 2 + 1]) = (part[i] * 2, 0) }
+        }
+        var out: CMSampleBuffer?
+        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 22050), presentationTimeStamp: CMTime(value: CMTimeValue(start), timescale: 22050), decodeTimeStamp: .invalid)
+        CMSampleBufferCreate(allocator: nil, dataBuffer: nil, dataReady: false, makeDataReadyCallback: nil, refcon: nil, formatDescription: format.formatDescription, sampleCount: 441, sampleTimingEntryCount: 1, sampleTimingArray: &timing, sampleSizeEntryCount: 0, sampleSizeArray: nil, sampleBufferOut: &out)
+        CMSampleBufferSetDataBufferFromAudioBufferList(out!, blockBufferAllocator: nil, blockBufferMemoryAllocator: nil, flags: 0, bufferList: buffer.audioBufferList)
+        return out!
+    }
+    for apart in [true, false] {
+        let sound = piece(4410, apart: apart).mono
+        check("both channels are read, \(apart ? "apart" : "in turn")", sound?.sampleRate == 22050 && sound.map { zip($0.samples, tune[4410...]).allSatisfy { abs($0 - $1) < 0.0001 } } == true)
+    }
+    for start in stride(from: 0, to: 22050 * 10, by: 441) {
+        let buffer = piece(start, apart: true), (samples, rate) = buffer.mono!
+        samples.withUnsafeBufferPointer { live.hear($0, sampleRate: rate, at: buffer.presentationTimeStamp.seconds) }
+    }
+    let late = (0..<50).map { live.heights(at: 9.98 - Double($0) / 60)!.reduce(0, +) }
+    check("the iPhone's sound moves the bars", live.isAnything && late.max()! > late.min()! * 2, "\(late.max()!) \(late.min()!)")
+    // The drum falls every 60/128 s from 0.13 s on. Bars asked for just after a beat stand higher than just before it.
+    let lastBeat = 0.13 + (60.0 / 128) * 20
+    check("bars belong to the moment that is asked for", live.heights(at: lastBeat + 0.09)!.reduce(0, +) > live.heights(at: lastBeat - 0.02)!.reduce(0, +) * 1.3)
+    // The way a broadcast hands it over: whole numbers, with their two halves in either order.
+    for isBig in [true, false] {
+        var format: CMFormatDescription?, kind = AudioStreamBasicDescription(mSampleRate: 44100, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked | (isBig ? kAudioFormatFlagIsBigEndian : 0),
+            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2, mBitsPerChannel: 16, mReserved: 0)
+        CMAudioFormatDescriptionCreate(allocator: nil, asbd: &kind, layoutSize: 0, layout: nil, magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &format)
+        let values = [Int16](arrayLiteral: 16384, 0, -16384, -16384, 0, 8192).map { isBig ? $0.bigEndian : $0.littleEndian }
+        var block: CMBlockBuffer?, buffer: CMSampleBuffer?
+        CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: 12, blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: 12, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
+        _ = values.withUnsafeBytes { CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: block!, offsetIntoDestination: 0, dataLength: 12) }
+        CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: nil, dataBuffer: block!, formatDescription: format!, sampleCount: 3, presentationTimeStamp: .zero, packetDescriptions: nil, sampleBufferOut: &buffer)
+        same("a broadcast's sound is read, \(isBig ? "high" : "low") half first", buffer?.mono?.samples, [0.25, -0.5, 0.125])
+    }
+
+    // The extension writes the bars in a file that the app has open too.
+    let place = URL.temporaryDirectory.appending(path: "board-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: place) }
+    let maker = SoundBoard(place)!, reader = SoundBoard(place)!
+    check("no broadcast at first", !reader.isOn(now: 100) && reader.heights(at: 100) == nil)
+    maker.begin(now: 100)
+    check("the app sees the broadcast start", reader.isOn(now: 101) && !reader.isAnything)
+    let heard = LiveSound()
+    for start in stride(from: 0, to: 22050 * 6, by: 441) {
+        let at = 100 + Double(start) / 22050
+        let rows = tune[start..<start + 441].withUnsafeBufferPointer { heard.hear($0, sampleRate: 22050, at: at, arrival: at + 0.05) }
+        maker.write(rows, from: heard)
+    }
+    check("the app reads the bars the extension made", (0..<40).allSatisfy { step in
+        let at = 105.9 - Double(step) / 60
+        return zip(reader.heights(at: at) ?? [], heard.heights(at: at)!).allSatisfy { abs($0 - $1) < 0.000001 } && reader.heights(at: at)?.count == 24
+    })
+    check("and waits as long as the sound takes to come", abs(reader.delay - 0.05) < 0.0001 && reader.isAnything)
+    check("bars from long ago are not shown", reader.heights(at: 108) == nil)
+    maker.stayAlive(now: 106)
+    check("a broadcast that broke off is over", reader.isOn(now: 107) && !reader.isOn(now: 111) && !reader.isOn(now: 5))
+    reader.look(now: 106)
+    check("it ends five minutes after the app was last seen", maker.isNeeded(now: 400) && !maker.isNeeded(now: 407))
+    reader.stop()
+    check("or when it is stopped in the app", !maker.isNeeded(now: 107) && !reader.isOn(now: 107))
+    maker.begin(now: 200)
+    check("a new one starts empty", reader.isOn(now: 200) && reader.heights(at: 200) == nil && !reader.isAnything)
+
+    // Four silent seconds between two songs.
+    let quiet = [Float](repeating: 0, count: 22050 * 4)
+    quiet.withUnsafeBufferPointer { live.hear($0, sampleRate: 22050, at: 10) }
+    check("the bars sink in a pause", live.heights()!.allSatisfy { $0 < 0.05 })
+    tune[0..<22050 * 2].withUnsafeBufferPointer { live.hear($0, sampleRate: 22050, at: 14) }
+    let again = (0..<50).map { live.heights(at: 15.9 - Double($0) / 60)!.reduce(0, +) }
+    check("and move as before when the next song starts", again.max()! > again.min()! * 2 && again.max()! < late.max()! * 1.3, "\(again.max()!) \(again.min()!)")
     check("and knows an empty room from music", !empty.isHearing, "\(empty.movement) \(still.suffix(200).max()!)")
 
     func track(_ name: String, _ artist: String, _ secs: Double) -> SongSamples.Track {

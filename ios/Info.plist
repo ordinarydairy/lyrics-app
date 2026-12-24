@@ -122,6 +122,12 @@
 	</array>
 	<key>VerseGroup</key>
 	<string>group.$(VERSE_ID)</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>The visualizer moves with the sound your iPhone plays. The picture is not used, and nothing is recorded or sent.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>screen-capture</string>
+	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>The visualizer moves with the music that plays out loud. Nothing is recorded or sent.</string>
 </dict>

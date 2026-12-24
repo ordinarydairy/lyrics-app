@@ -9,6 +9,6 @@ mkdir -p "$out"
 web/node_modules/.bin/esbuild ios/Checks/parity.mjs --bundle --platform=node --format=esm --log-level=error --outfile="$out/parity.mjs"
 node "$out/parity.mjs" "$out/parity.json"
 cargo build --quiet --package verse-core --lib
-swiftc -swift-version 5 -Onone -import-objc-header ios/Shared/VerseEngine.h ios/Shared/Core/*.swift ios/Checks/*.swift \
+swiftc -swift-version 5 -Onone -import-objc-header ios/Shared/VerseEngine.h ios/Shared/Core/*.swift ios/Live/*.swift ios/Checks/*.swift \
   -L target/debug -lverse_core -framework Security -framework SystemConfiguration -o "$out/checks"
 "$out/checks" "$out/parity.json"

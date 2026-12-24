@@ -180,7 +180,7 @@ Buttons and search fields are pills. Tags are 5px rounded rectangles. The deskto
 ### iPhone app
 - The lyrics screen follows this document: same colors, type sizes, word easing and player card. Text colors are checked against the cover for contrast
 - The accent is the strongest color of the album cover, or indigo (#5856d6) when there is no cover or it has hardly any color. It replaces the leaf green everywhere in the iPhone app, and shifts darker or lighter until it can be read
-- The background visualizer shows the song's own sound, from the microphone when the listener allows it, or from a sample, in time with its beat and in the cover's color. It sinks away when the song stops, and stays still with Reduce Motion
+- The background visualizer shows the song's own sound, from the iPhone's own sound or the microphone when the listener allows it, or from a sample, in time with its beat and in the cover's color. It sinks away when the song stops, and stays still with Reduce Motion
 - Menus are iOS lists in sheets, set in the system font. The picked row has a pale wash of the accent and a tick. Lyrics options opens at half height so the lyrics stay in view
 - Share sits in Lyrics options
 - Widgets use the lyrics screen's gradient, font, alignment and colors. The current pair is largest, its translation takes the accent, and neighbors are dropped before anything is cut. On a tinted Home Screen, strength of text replaces color

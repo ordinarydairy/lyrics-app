@@ -36,11 +36,10 @@ final class SongListener {
     /// Works on its own queue, since starting the microphone takes a moment.
     private final class Ear: @unchecked Sendable {
         private let queue = DispatchQueue(label: "verse.ear")
-        private let lock = NSLock()
+        private let sound = LiveSound()
         private var engine: AVAudioEngine?
-        private var meter: LiveMeter?
 
-        var heights: [Double]? { lock.withLock { meter.flatMap { $0.isHearing ? $0.heights : nil } } }
+        var heights: [Double]? { sound.heights() }
 
         func update(_ wanted: Bool) {
             queue.async { [self] in
@@ -62,18 +61,11 @@ final class SongListener {
                 try session.setPreferredIOBufferDuration(0.01)
                 try session.setActive(true)
                 let engine = AVAudioEngine(), input = engine.inputNode, format = input.outputFormat(forBus: 0)
-                guard format.sampleRate > 0, format.channelCount > 0, let spectrum = Spectrum(sampleRate: format.sampleRate) else { return stop(session) }
-                lock.withLock { meter = LiveMeter() }
-                var last: [Float] = []
-                let hop = Int(format.sampleRate / 60)
-                input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-                    guard let self, let data = buffer.floatChannelData else { return }
-                    last.append(contentsOf: UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
-                    while last.count >= spectrum.size {
-                        let row = last.withUnsafeBufferPointer { spectrum.levels($0.baseAddress!) }
-                        last.removeFirst(hop)
-                        self.lock.withLock { self.meter?.hear(row, after: Double(hop) / format.sampleRate) }
-                    }
+                guard format.sampleRate > 0, format.channelCount > 0 else { return stop(session) }
+                sound.reset()
+                input.installTap(onBus: 0, bufferSize: 1024, format: format) { [sound] buffer, _ in
+                    guard let data = buffer.floatChannelData else { return }
+                    sound.hear(UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)), sampleRate: format.sampleRate, at: 0)
                 }
                 try engine.start()
                 self.engine = engine
@@ -83,7 +75,7 @@ final class SongListener {
         }
 
         private func stop(_ session: AVAudioSession) {
-            lock.withLock { meter = nil }
+            sound.reset()
             guard let engine else { return }
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()

@@ -44,6 +44,34 @@ struct MenuSheet<Content: View>: View {
 
 func songCount(_ count: Int) -> String { count == 0 ? "None yet" : "\(count) \(count == 1 ? "song" : "songs")" }
 
+/// Starts or stops the visualizer's use of the iPhone's own sound.
+struct PhoneSoundButton: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let sound = app.phoneSound
+        if PhoneSound.way == .broadcast, !sound.isOn {
+            Text("Use the iPhone's sound")
+                .foregroundStyle(app.accent)
+                .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                .accessibilityHidden(true)
+                .overlay { BroadcastButton(label: "Use the iPhone's sound").padding(.vertical, -8) }
+        } else {
+            Button(sound.isOn ? "Stop using the iPhone's sound" : "Use the iPhone's sound") {
+                dismiss()
+                if sound.isOn { sound.stop() } else { sound.start() }
+            }
+        }
+    }
+
+    /// What to do in the sheet of iOS.
+    static var help: String {
+        PhoneSound.way == .sharing ? "When iOS asks what to share, choose the whole screen."
+            : "When iOS asks, tap Start Broadcast. After the countdown, tap outside its sheet to close it."
+    }
+}
+
 // MARK: Lyrics options
 
 struct OptionsMenu: View {
@@ -123,6 +151,11 @@ struct OptionsMenu: View {
             }
             if player.live != nil || player.opened != nil {
                 Section { Button("Reload lyrics") { dismiss(); player.reload() } }
+            }
+            if PhoneSound.way != nil, app.prefs.visualizer, player.live != nil {
+                Section { PhoneSoundButton() } header: { Text("Visualizer") } footer: {
+                    Text(app.phoneSound.isOn ? "The bars move with the song itself." : "The bars move with the song itself, also with headphones. \(PhoneSoundButton.help)")
+                }
             }
             if let share { Section { ShareLink(item: share) { Label("Share song", systemImage: "square.and.arrow.up").foregroundStyle(app.accent) } } }
         }
@@ -255,10 +288,13 @@ struct SettingsMenu: View {
                 }
                 Toggle("Background visualizer", isOn: $prefs.visualizer)
                 if prefs.visualizer {
+                    if PhoneSound.way != nil { PhoneSoundButton() }
                     Toggle("Listen with the microphone", isOn: Binding { prefs.listens } set: { on in Task { await app.changeListening(on) } })
                 }
             } header: { Text("Display") } footer: {
-                Text(prefs.listens
+                Text(PhoneSound.way != nil
+                    ? "With the iPhone's sound the visualizer moves with the song itself, also with headphones. \(PhoneSoundButton.help) Verse uses only the sound, and nothing is recorded or sent. Otherwise the visualizer uses a sample of the song from Apple Music."
+                    : prefs.listens
                     ? "The visualizer hears the song when it plays out loud. Nothing is recorded or sent. With headphones it uses a sample of the song from Apple Music."
                     : "The visualizer uses a sample of the song from Apple Music, in time with its beat. With the microphone it moves with the real sound when the song plays out loud.")
             }

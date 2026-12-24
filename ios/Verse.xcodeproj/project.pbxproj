@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		5E0000000000000000000082 /* SpotifyiOS in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0000000000000000000081 /* SpotifyiOS */; };
 		5E0000000000000000000083 /* VerseWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E0000000000000000000005 /* VerseWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5E0000000000000000000084 /* VerseSound.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E0000000000000000000008 /* VerseSound.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -33,6 +34,13 @@
 			remoteGlobalIDString = 5E0000000000000000000042;
 			remoteInfo = VerseWidget;
 		};
+		5E0000000000000000000096 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5E0000000000000000000041 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E0000000000000000000044;
+			remoteInfo = VerseSound;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -43,6 +51,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				5E0000000000000000000083 /* VerseWidget.appex in Embed Foundation Extensions */,
+				5E0000000000000000000084 /* VerseSound.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -57,12 +66,16 @@
 		5E0000000000000000000005 /* VerseWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VerseWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E0000000000000000000006 /* Widget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Widget-Info.plist"; sourceTree = "<group>"; };
 		5E0000000000000000000007 /* Verse.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Verse.entitlements; sourceTree = "<group>"; };
+		5E0000000000000000000008 /* VerseSound.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VerseSound.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E0000000000000000000009 /* Sound-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Sound-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5E0000000000000000000010 /* Verse */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Verse; sourceTree = "<group>"; };
 		5E0000000000000000000011 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 		5E0000000000000000000012 /* Widget */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Widget; sourceTree = "<group>"; };
+		5E0000000000000000000013 /* Sound */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Sound; sourceTree = "<group>"; };
+		5E0000000000000000000014 /* Live */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Live; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,6 +94,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0000000000000000000022 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -89,9 +109,12 @@
 			children = (
 				5E0000000000000000000010 /* Verse */,
 				5E0000000000000000000012 /* Widget */,
+				5E0000000000000000000013 /* Sound */,
 				5E0000000000000000000011 /* Shared */,
+				5E0000000000000000000014 /* Live */,
 				5E0000000000000000000002 /* Info.plist */,
 				5E0000000000000000000006 /* Widget-Info.plist */,
+				5E0000000000000000000009 /* Sound-Info.plist */,
 				5E0000000000000000000007 /* Verse.entitlements */,
 				5E0000000000000000000003 /* build-engine.sh */,
 				5E0000000000000000000004 /* README.md */,
@@ -104,6 +127,7 @@
 			children = (
 				5E0000000000000000000001 /* Verse.app */,
 				5E0000000000000000000005 /* VerseWidget.appex */,
+				5E0000000000000000000008 /* VerseSound.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -139,10 +163,12 @@
 			dependencies = (
 				5E0000000000000000000093 /* PBXTargetDependency */,
 				5E0000000000000000000095 /* PBXTargetDependency */,
+				5E0000000000000000000097 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5E0000000000000000000010 /* Verse */,
 				5E0000000000000000000011 /* Shared */,
+				5E0000000000000000000014 /* Live */,
 			);
 			name = Verse;
 			packageProductDependencies = (
@@ -167,11 +193,33 @@
 			);
 			fileSystemSynchronizedGroups = (
 				5E0000000000000000000011 /* Shared */,
+				5E0000000000000000000014 /* Live */,
 				5E0000000000000000000012 /* Widget */,
 			);
 			name = VerseWidget;
 			productName = VerseWidget;
 			productReference = 5E0000000000000000000005 /* VerseWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		5E0000000000000000000044 /* VerseSound */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E0000000000000000000064 /* Build configuration list for PBXNativeTarget "VerseSound" */;
+			buildPhases = (
+				5E0000000000000000000057 /* Sources */,
+				5E0000000000000000000022 /* Frameworks */,
+				5E0000000000000000000058 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5E0000000000000000000013 /* Sound */,
+				5E0000000000000000000014 /* Live */,
+			);
+			name = VerseSound;
+			productName = VerseSound;
+			productReference = 5E0000000000000000000008 /* VerseSound.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -191,6 +239,9 @@
 						CreatedOnToolsVersion = 16.0;
 					};
 					5E0000000000000000000043 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					5E0000000000000000000044 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -214,6 +265,7 @@
 			targets = (
 				5E0000000000000000000040 /* Verse */,
 				5E0000000000000000000042 /* VerseWidget */,
+				5E0000000000000000000044 /* VerseSound */,
 				5E0000000000000000000043 /* Engine */,
 			);
 		};
@@ -228,6 +280,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5E0000000000000000000054 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E0000000000000000000058 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -274,6 +333,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0000000000000000000057 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -291,6 +357,11 @@
 			isa = PBXTargetDependency;
 			target = 5E0000000000000000000042;
 			targetProxy = 5E0000000000000000000092 /* PBXContainerItemProxy */;
+		};
+		5E0000000000000000000097 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E0000000000000000000044;
+			targetProxy = 5E0000000000000000000096 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -482,6 +553,58 @@
 			};
 			name = Release;
 		};
+		5E0000000000000000000078 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Verse.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Sound-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VERSE_ID).sound";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5E0000000000000000000079 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Verse.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Sound-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VERSE_ID).sound";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -517,6 +640,15 @@
 			buildConfigurations = (
 				5E0000000000000000000076 /* Debug */,
 				5E0000000000000000000077 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5E0000000000000000000064 /* Build configuration list for PBXNativeTarget "VerseSound" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E0000000000000000000078 /* Debug */,
+				5E0000000000000000000079 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

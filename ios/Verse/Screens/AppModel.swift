@@ -23,11 +23,13 @@ final class AppModel {
     private var signIn: SpotifySignIn?
     var isOnScreen = false
     let listener = SongListener()
+    let phoneSound = PhoneSound()
     /// How the song sounds, for the visualizer.
     private(set) var sound: SongSound?
 
     init(store: SavedStore, prefs: Prefs, spotify: Spotify, player: Player, secrets: Secrets) {
         (self.store, self.prefs, self.spotify, self.player, self.secrets) = (store, prefs, spotify, player, secrets)
+        phoneSound.onProblem = { [weak self] in self?.notice = $0 }
     }
 
     convenience init() {
@@ -85,7 +87,22 @@ final class AppModel {
     // MARK: Listening
 
     /// Only while the bars are on screen and Spotify plays, so the microphone is never on for nothing.
-    var shouldListen: Bool { isOnScreen && prefs.visualizer && prefs.listens && player.playing && player.live != nil && !player.editing }
+    var shouldListen: Bool { isOnScreen && prefs.visualizer && prefs.listens && player.playing && isFollowing && !player.editing && !phoneSound.isOn }
+
+    /// True when the lyrics on screen are those of the song Spotify plays.
+    private var isFollowing: Bool { player.live != nil && !player.isElsewhere }
+
+    /// The bars for the sound itself, or nil when Verse cannot hear it.
+    var liveHeights: [Double]? { isFollowing ? phoneSound.heights ?? listener.heights : nil }
+
+    /// Says so when iOS keeps the sound of Spotify to itself.
+    func checkPhoneSound() async {
+        guard phoneSound.isOn, player.playing, isFollowing else { return }
+        try? await Task.sleep(for: .seconds(10))
+        guard !Task.isCancelled, !phoneSound.isAnything else { return }
+        phoneSound.stop()
+        notice = "iOS gives Verse only silence while Spotify plays, so the visualizer uses the song's sample." + (PhoneSound.way == .sharing ? " Try again and choose the whole screen." : "")
+    }
 
     func changeListening(_ on: Bool) async {
         guard on else { return prefs.listens = false }
@@ -114,6 +131,7 @@ final class AppModel {
     func logOut() {
         spotify.disconnect()
         player.watch(false)
+        phoneSound.stop()
         Platform.refreshWidgets()
     }
 

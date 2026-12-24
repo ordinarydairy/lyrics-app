@@ -7,7 +7,7 @@ A native app: SwiftUI screens, with the Rust lyric engine from `crates/verse-cor
 You need a Mac with Xcode 16 or later and [Rust](https://rustup.rs).
 
 1. Open `ios/Verse.xcodeproj`.
-2. Select the Verse target, then **Signing & Capabilities**, and choose your team. Do the same for the VerseWidget target. If Xcode says the bundle identifier is taken, select the project instead of a target, open **Build Settings**, and change `VERSE_ID` from `com.ordinarydairy.verse` to one of your own. The app, the widget and the storage they share all take their names from it, so do not type over the bundle identifier itself.
+2. Select the Verse target, then **Signing & Capabilities**, and choose your team. Do the same for the VerseWidget and VerseSound targets. If Xcode says the bundle identifier is taken, select the project instead of a target, open **Build Settings**, and change `VERSE_ID` from `com.ordinarydairy.verse` to one of your own. The app, its two extensions and the storage they share all take their names from it, so do not type over the bundle identifier itself.
 3. Pick your iPhone or a simulator and press Run.
 
 The first build takes a few minutes, because `build-engine.sh` compiles the engine. It also adds the Rust target for iPhone if it is missing.
@@ -38,8 +38,22 @@ Hold a finger on the Home Screen, choose **Edit**, then **Add Widget**, and pick
 - iOS refreshes a widget about 40 to 70 times a day and wants its changes drawn ahead. So each refresh reads the song in Spotify and the next three in the queue, and plans every change of line.
 - The widget does not notice when the listener skips, seeks or pauses in Spotify. Pressing its refresh button, or opening and leaving Verse, brings it back in time.
 - Apple advises five minutes between changes. Lines change much faster than that, so iOS may show some late.
-- If the widget keeps asking to log in, open Verse once and leave it. If it says it cannot reach the app, check **Signing & Capabilities**: both targets need the same App Group, ticked.
+- If the widget keeps asking to log in, open Verse once and leave it. If it says it cannot reach the app, check **Signing & Capabilities**: all three targets need the same App Group, ticked.
 - iOS does not let a widget hide. When nothing plays, it says so.
+
+## The visualizer
+
+It moves with the first of these that it can hear:
+
+1. **Use the iPhone's sound**, in the song's menu and in Settings. iOS gives Verse the sound the phone plays, also through headphones, as part of sharing the screen. It asks each time and shows that the screen is shared. Verse drops the picture.
+   - Before iOS 27 this is a broadcast: tap **Start Broadcast**, wait for the countdown, and tap outside the sheet. The `VerseSound` extension measures the sound and passes only the height of the bars to the app.
+   - On iOS 27, in an app built with Xcode 27, choose the whole screen in the sheet. The app measures the sound itself. Locking the phone ends it.
+   - Either way it ends five minutes after Verse was last on screen. It does not work in the Simulator.
+2. **Listen with the microphone**, in Settings. This works only when the song plays from the phone's own speaker.
+3. The half-minute sample that Apple Music has of the song, over and over, in time with the beat. The title and artist are sent to Apple to find it.
+4. Slow waves.
+
+The sound is measured and dropped, never recorded or sent. If the broadcast sheet does not list Verse, or says that Verse cannot reach its sound extension, check that all three targets have a team and the same App Group.
 
 ## Bring saved songs over
 
@@ -47,7 +61,7 @@ In the web app, open Saved translations, press Select, and save as JSON. Send th
 
 ## What is different from the web app
 
-- The background visualizer cannot listen to Spotify the way it does on the Mac, because iOS does not allow that. It plays the bars of the half-minute sample that Apple Music has of the song, over and over, in time with the beat. The title and artist are sent to Apple to find it. Songs without a sample get slow waves. With **Listen with the microphone** in Settings, the bars move with the real sound when the song plays out loud. Only the phone's own speaker counts: with headphones the microphone stays off. The sound is measured and dropped, never recorded or sent.
+- The background visualizer cannot hear Spotify without the listener's help. See below.
 - Gringoire stays on the Mac.
 - The menus use iOS lists and sheets.
 
@@ -58,8 +72,10 @@ In the web app, open Saved translations, press Select, and save as JSON. Send th
 | `Shared/Core` | What the app and the widget both use: songs, saved translations, files, paste matching, Spotify and the player. No screens |
 | `Verse/Screens` | The SwiftUI screens |
 | `Widget` | The Home Screen widget |
+| `Sound` | The extension that measures the iPhone's sound |
+| `Live` | Turns live sound into bars. Used by all three targets |
 | `Shared/VerseEngine.h` | How Swift calls the Rust engine |
-| `Checks` | Checks for `Shared/Core` |
+| `Checks` | Checks for `Shared/Core` and `Live` |
 
 `ios/check.sh` runs the checks on a Mac without Xcode. It puts about 3,000 random songs, pastes and files through both the web app's code and the Swift code and compares the results, then plays through the app with a pretend Spotify.
 

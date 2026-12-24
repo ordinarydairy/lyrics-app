@@ -31,12 +31,16 @@ struct RootView: View {
             if phase != .active { app.player.writeTyped() }
             // The song keeps playing in Spotify, so there is nothing to follow while Verse is out of sight.
             if phase != .inactive { app.player.watch(phase == .active && app.prefs.onboarded) }
+            if phase != .inactive { app.phoneSound.isAway(phase == .background) }
             // The lyrics go on in the widgets from here.
             if phase == .background { Platform.refreshWidgets() }
         }
         .onChange(of: app.prefs.onboarded) { app.player.watch(app.prefs.onboarded) }
         .onChange(of: app.player.playing && phase == .active, initial: true) { _, on in Platform.keepAwake(on) }
         .onChange(of: app.shouldListen, initial: true) { _, on in app.listener.listen(on) }
+        .onChange(of: app.prefs.visualizer) { _, on in if !on { app.phoneSound.stop() } }
+        .task(id: app.isOnScreen) { if app.isOnScreen { await app.phoneSound.watch() } }
+        .task(id: app.phoneSound.isOn && app.player.playing) { await app.checkPhoneSound() }
         .onOpenURL { url in
             guard url.isFileURL else { return app.finishLogIn(url) }
             Task {

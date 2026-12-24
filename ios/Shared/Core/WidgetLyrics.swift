@@ -88,7 +88,7 @@ struct WidgetLyrics {
 
     func plan() async -> WidgetPlan {
         guard canShare else {
-            return .note("Verse", "This widget cannot reach the app. In Xcode, both targets need the same App Group.", now: .now, wait: nil)
+            return .note("Verse", "This widget cannot reach the app. In Xcode, all targets need the same App Group.", now: .now, wait: nil)
         }
         if spotify.isLockedOut {
             return .note("Verse", "Open Verse once, so that this widget can use your Spotify login.", now: .now, wait: 900)
