@@ -7,6 +7,62 @@ struct LiveLyrics: Codable, Hashable {
         var translation: String?
         /// When it is sung. Nil for the line that is being sung, and for lyrics without times.
         var at: Date?
+        /// Nil when the lyrics have no word times, or the song does not play.
+        var words: Words?
+
+        init(text: String, translation: String? = nil, at: Date? = nil, words: Words? = nil) {
+            (self.text, self.translation, self.at, self.words) = (text, translation, at, words)
+        }
+
+        /// `start` is when the song started, or would have without a pause or a jump.
+        init(_ row: DisplayLine, isTranslated: Bool, start: Date?, offsetMs: Int, hasWords: Bool) {
+            text = row.line.original
+            translation = isTranslated && !row.isInstrumental ? row.line.translation?.filled : nil
+            guard let start, let time = row.line.timeMs else { return }
+            let begin = start + Double(time + offsetMs) / 1000
+            at = begin
+            if hasWords, !row.isInstrumental, let timed = row.line.words, let words = Words(timed, from: time, at: begin) {
+                self.words = words
+                // The parts are cut out of the text, so it has to be made of them.
+                text = timed.map(\.text).joined()
+            }
+        }
+    }
+
+    /// When each word of a line is sung, in as few numbers as possible.
+    struct Words: Codable, Hashable {
+        /// More views than this are too much for a widget. Neighbors then light up together, when the first of them is sung.
+        static let most = 24
+        /// When the line starts.
+        var at: Date
+        /// How long each word is, in bytes of the text.
+        var sizes: [Int]
+        /// When each word starts, in milliseconds after the line.
+        var starts: [Int]
+
+        init?(_ words: [LyricWord], from line: Int, at: Date) {
+            guard !words.isEmpty else { return nil }
+            let step = (words.count + Self.most - 1) / Self.most
+            let groups = stride(from: 0, to: words.count, by: step).map { words[$0..<min(words.count, $0 + step)] }
+            self.at = at
+            sizes = groups.map { group in group.reduce(0) { $0 + $1.text.utf8.count } }
+            starts = groups.map { $0.first!.timeMs - line }
+        }
+
+        struct Word { var text: String, at: Date, lasts: Double }
+
+        func cut(_ text: String) -> [Word] {
+            let bytes = Array(text.utf8)
+            guard sizes.count == starts.count, sizes.allSatisfy({ $0 >= 0 }), sizes.reduce(0, +) == bytes.count else { return [] }
+            var from = 0
+            return sizes.indices.map { i in
+                let part = String(decoding: bytes[from..<(from + sizes[i])], as: UTF8.self)
+                from += sizes[i]
+                // Done before the next word starts.
+                let gap = i + 1 < starts.count ? Double(starts[i + 1] - starts[i]) / 1000 : 1
+                return Word(text: part, at: at + Double(starts[i]) / 1000, lasts: max(0.1, min(0.3, gap)))
+            }
+        }
     }
 
     var title = ""
@@ -47,19 +103,29 @@ struct LiveLyrics: Codable, Hashable {
         isSinging = row != nil
         guard rows.indices.contains(first) else { return lines = [] }
         lines = rows[first..<min(rows.count, first + 3)].map { next in
-            let time = next.id == row ? nil : next.line.timeMs
-            return Line(
-                text: Self.cut(next.line.original), translation: isTranslated && !next.isInstrumental ? next.line.translation?.filled.map { Self.cut($0) } : nil,
-                at: time.flatMap { ms in start.map { $0 + Double(ms + offsetMs) / 1000 } }
-            )
+            // Only the line being sung and the next one light up before the next update.
+            var line = Line(next, isTranslated: isTranslated, start: start, offsetMs: offsetMs, hasWords: next.id <= first + 1)
+            let whole = line.text
+            line.text = Self.cut(whole)
+            line.translation = line.translation.map { Self.cut($0) }
+            if line.text != whole { line.words = nil }
+            if next.id == row { line.at = nil }
+            return line
         }
     }
 
-    /// The same without the lines that iOS has no room for. Some letters take up more space than they look.
+    /// The same without what iOS has no room for: first the word times, then the last lines. Some letters take up more
+    /// space than they look.
     func fitted() -> LiveLyrics {
         var out = self
         // Leaves some room for what iOS adds.
-        while out.lines.count > 1, let size = try? JSONEncoder().encode(out).count, size > Self.mostBytes - 200 { out.lines.removeLast() }
+        while let size = try? JSONEncoder().encode(out).count, size > Self.mostBytes - 200 {
+            if let timed = out.lines.lastIndex(where: { $0.words != nil }) {
+                out.lines[timed].words = nil
+            } else if out.lines.count > 1 {
+                out.lines.removeLast()
+            } else { break }
+        }
         return out
     }
 
@@ -92,6 +158,7 @@ struct LivePace {
         // The clock of the song shifts a little with every answer from Spotify.
         for i in a.lines.indices where i < b.lines.count {
             if let x = a.lines[i].at, let y = b.lines[i].at, abs(x.timeIntervalSince(y)) < 0.3 { b.lines[i].at = x }
+            if let x = a.lines[i].words?.at, let y = b.lines[i].words?.at, abs(x.timeIntervalSince(y)) < 0.3 { b.lines[i].words?.at = x }
         }
         if a != b { return true }
         // Without any change, once in a while says that the lyrics are not old.

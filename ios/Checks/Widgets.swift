@@ -163,6 +163,37 @@ private func liveActivity(_ start: Date) throws {
     end.take(rows, now: 4, isTranslated: true, start: start, offsetMs: 0)
     same("the last line stands alone", end.lines.map(\.text), ["line 4"])
 
+    // Word times.
+    func worded(_ i: Int, _ words: [(Int, String)]) -> DisplayLine {
+        DisplayLine(id: i, line: LyricLine(timeMs: i * 4000, original: words.map(\.1).joined().trimmingCharacters(in: .whitespaces), translation: "said",
+            words: words.map { LyricWord(timeMs: i * 4000 + $0.0, durationMs: 200, text: $0.1) }), songIndex: i, isInstrumental: false)
+    }
+    let sung = [worded(0, [(0, "夜の"), (400, "灯 "), (550, "é👩‍👩‍👧")]), worded(1, [(100, "one "), (900, "two ")]), worded(2, [(0, "three")])]
+    var timed = LiveLyrics()
+    timed.take(sung, now: 0, isTranslated: true, start: start, offsetMs: 500)
+    let cut = timed.lines[0].words!.cut(timed.lines[0].text)
+    same("each word keeps its text", cut.map(\.text), ["夜の", "灯 ", "é👩‍👩‍👧"])
+    same("and its moment", cut.map { ($0.at.timeIntervalSince(start) * 1000).rounded() }, [500, 900, 1050])
+    check("a word is lit before the next one starts", cut[1].lasts <= 0.1501)
+    same("the next line has its words, the one after waits", timed.lines.map { $0.words != nil }, [true, true, false])
+    var stopped = LiveLyrics()
+    stopped.take(sung, now: 0, isTranslated: true, start: nil, offsetMs: 0)
+    check("words do not go on in a pause", stopped.lines.allSatisfy { $0.words == nil && $0.at == nil })
+    let crowd = LiveLyrics.Line(worded(0, (0..<100).map { ($0 * 30, "\($0) ") }), isTranslated: false, start: start, offsetMs: 0, hasWords: true)
+    let parts = crowd.words!.cut(crowd.text)
+    check("a line of a hundred words lights up in groups", parts.count <= LiveLyrics.Words.most && parts.map(\.text).joined() == crowd.text && abs(parts[1].at.timeIntervalSince(start) - 0.15) < 0.001, "\(parts.count)")
+    var ticks = LivePace()
+    ticks.send(timed, now: start)
+    var later = timed
+    later.lines[0].words!.at += 0.1
+    check("a small shift of the clock does not send the words again", !ticks.isDue(later, now: start + 5))
+    var heavy = LiveLyrics()
+    heavy.take((0..<3).map { i in worded(i, (0..<24).map { ($0 * 100, "\"/\"/\"/\"/\"") }) }, now: 0, isTranslated: true, start: start, offsetMs: 0)
+    for i in heavy.lines.indices { heavy.lines[i].translation = String(repeating: "\"/", count: 180) }
+    let light = heavy.fitted()
+    let lightSize = try JSONEncoder().encode(light).count
+    check("word times give way before lines do", light.lines.count == 3 && light.lines[1].words == nil && lightSize <= LiveLyrics.mostBytes, "\(light.lines.count) \(lightSize)")
+
     // The longest lines there could be, in letters that take three bytes, with marks that JSON writes as two.
     let long = [String(repeating: "夜", count: 900), String(repeating: "\"/", count: 900)]
     var big = LiveLyrics()

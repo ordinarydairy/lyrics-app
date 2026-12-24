@@ -81,20 +81,17 @@ struct WidgetFace: View {
         let at = now ?? 0, isLarge = family == .systemLarge
         let first = isLarge && song.isTimed ? max(0, at - 1) : at
         let shown = song.rows[first..<min(song.rows.count, first + (isLarge ? 6 : 2))].map { row in
-            LiveLyrics.Line(text: row.line.original, translation: song.isTranslated && !row.isInstrumental ? row.line.translation : nil, at: lightsUp(row, song))
+            // The word times of the lines after the next one come with later moments of the plan.
+            var line = LiveLyrics.Line(row, isTranslated: song.isTranslated, start: entry.start, offsetMs: song.offsetMs, hasWords: row.id == now || row.id == (now ?? -1) + 1)
+            // Lines that have been sung do not light up again.
+            if let at = line.at, at <= entry.date { line.at = nil }
+            return line
         }
         return LyricStack(
             lines: shown, now: now.map { $0 - first }, align: entry.look.align, font: entry.look.font,
             ink: ink, idle: idle, accent: accent, muted: muted,
-            size: isLarge ? 20 : 17, spacing: isLarge ? 14 : 8, most: family == .systemSmall ? 3 : 2
+            size: isLarge ? 20 : 17, spacing: isLarge ? 14 : 8, most: family == .systemSmall ? 3 : 2, date: entry.date
         )
-    }
-
-    /// When a line that is still to come is sung.
-    private func lightsUp(_ row: DisplayLine, _ song: WidgetSong) -> Date? {
-        guard let start = entry.start, let secs = song.start(of: row) else { return nil }
-        let date = start + secs
-        return date > entry.date ? date : nil
     }
 
     // MARK: Without a song
@@ -141,13 +138,14 @@ struct Lights: ViewModifier {
     let at: Date?
     let color: Color
     let idle: Color
+    var lasts = 0.35
 
     func body(content: Content) -> some View {
         content.foregroundStyle(idle).overlay {
             if let at {
                 content.foregroundStyle(color).accessibilityHidden(true).mask {
                     GeometryReader { frame in
-                        ProgressView(timerInterval: at...(at + 0.35), countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
+                        ProgressView(timerInterval: at...(at + lasts), countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                             .progressViewStyle(.linear)
                             .tint(.black)
                             .frame(width: frame.size.width + 16)

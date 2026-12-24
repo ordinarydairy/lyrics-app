@@ -43,6 +43,8 @@ Hold a finger on the Home Screen, choose **Edit**, then **Add Widget**, and pick
 - If the widget keeps asking to log in, open Verse once and leave it. If it says it cannot reach the app, check **Signing & Capabilities**: all three targets need the same App Group, ticked.
 - iOS does not let a widget hide. When nothing plays, it says so.
 
+- When the lyrics have word times, the words of the line being sung and of the next one light up one by one. Each has a timer of its own that iOS runs. A line of more than 24 words lights up in small groups. Lines without word times light up as a whole, and so do some that are too long for a small widget.
+
 ## The Live Activity
 
 **Start Live Activity** in the song's 3 dots menu puts the lyrics and the visualizer on the Lock Screen and in the Dynamic Island. It goes on from song to song. It ends with **Stop Live Activity**, when it is swiped away, after ten minutes without music, or after the eight hours that iOS allows.
@@ -50,7 +52,8 @@ Hold a finger on the Home Screen, choose **Edit**, then **Add Widget**, and pick
 - Verse has no server, so the app itself has to keep running to send each line. iOS stops an app soon after it leaves the screen, and other lyric apps report that it takes no Live Activity updates from one that stays awake by playing sound. So Verse follows a location, as rough as iOS offers, and ignores it. The first start asks for that permission, iOS shows its location sign meanwhile, and it uses some battery. `StayAwake.swift` does this.
 - Without the permission the lyrics stop soon after Verse leaves the screen, and the Live Activity says to open Verse.
 - In the iPhone's **Settings**, **Apps**, **Verse**, **Live Activities**, turn on **More Frequent Updates**. Without it iOS may hold the lines back.
-- Updates go out at least two seconds apart, because iOS holds back an app that sends more. The next line lights up by itself on time, like in the widget. Bars move every three seconds.
+- Updates go out at least two seconds apart, because iOS holds back an app that sends more. The next line lights up by itself on time, like in the widget. So do its words, when the lyrics have word times. Bars move every three seconds.
+- An update holds at most 4 KB. For very long lines the word times are left out first, and those lines light up as a whole.
 - App Review is likely to refuse an app that follows a location only to stay awake. For the App Store, updates would have to come from a server through Apple's push service.
 
 ## The visualizer
