@@ -1,3 +1,6 @@
 /target
 .DS_Store
 .impeccable/review
+/vendor
+/web/dist
+node_modules
