@@ -17,6 +17,10 @@ struct LyricsScreen: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
             .background {
                 LinearGradient(colors: [Color(theme.from), Color(theme.to)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+                if app.prefs.visualizer, player.song != nil, !player.editing {
+                    // The bars stand on the player card, or on the edge of the screen without it.
+                    VisualizerView(base: player.live == nil ? 0 : 208).ignoresSafeArea()
+                }
             }
             .foregroundStyle(Color(theme.ink))
             .tint(Color(theme.ink))
@@ -146,7 +150,6 @@ struct LyricsScreen: View {
         } else {
             HStack(spacing: 0) {
                 IconButton("Settings", "gearshape") { app.sheet = .settings }
-                IconButton("Find a song", "magnifyingglass") { app.sheet = .search }
                 Spacer()
                 if player.isLocal, player.canPlay {
                     IconButton(player.playing ? "Pause" : "Play", player.playing ? "pause.fill" : "play.fill") {
@@ -238,7 +241,7 @@ private struct StartView: View {
     private var message: (String, String) {
         if let error = player.error { return (player.live?.title ?? "No lyrics", error) }
         if !app.spotify.isConnected {
-            return ("Play along", "Connect Spotify to follow the song it is playing, or find a song and read it here.")
+            return ("Play along", "Log in to Spotify to follow the song it is playing, or find a song and read it here.")
         }
         if let problem = player.playbackError { return ("Spotify", problem) }
         return ("No song in Spotify", "Play a song in Spotify to see its lyrics, or find one here.")
@@ -254,7 +257,7 @@ private struct StartView: View {
             if app.spotify.isConnected {
                 Button("Open Spotify") { openURL(URL(string: "spotify:")!) }.buttonStyle(PillStyle(theme: app.theme, isMain: true))
             } else {
-                Button("Connect Spotify") { app.sheet = .spotify }.buttonStyle(PillStyle(theme: app.theme, isMain: true))
+                Button("Log in to Spotify") { app.logIn() }.buttonStyle(PillStyle(theme: app.theme, isMain: true))
             }
             Button("Find a song") { app.sheet = .search }.buttonStyle(PillStyle(theme: app.theme))
             if !app.store.summaries.isEmpty {

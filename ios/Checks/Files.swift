@@ -111,8 +111,9 @@ func runTheme() async {
                 context.fill(CGRect(x: 0, y: 0, width: 8, height: 4))
                 context.setFillColor(CGColor(srgbRed: b, green: r, blue: g, alpha: 1))
                 context.fill(CGRect(x: 0, y: 4, width: 8, height: 4))
-                let theme = Theme.cover(context.makeImage()!)!
-                func least(_ color: RGB) -> Double { min(color.contrast(theme.from), color.contrast(theme.to)) }
+                let image = context.makeImage()!
+                let theme = Theme.cover(image)!.tinted(Theme.tint(image) ?? Theme.indigo)
+                func least(_ color: RGB) -> Double { [theme.from, theme.to, theme.to.mixed(theme.bar, 0.45)].map(color.contrast).min()! }
                 let found = [least(theme.ink), least(theme.muted), least(theme.idle), least(theme.accent), theme.cardMuted.contrast(theme.card)]
                 lowest = zip(lowest, found).map(min)
             }

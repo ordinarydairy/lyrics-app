@@ -38,7 +38,7 @@ struct SavedPage: View {
                         Button { picked.formSymmetricDifference([item.key]) } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: picked.contains(item.key) ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(picked.contains(item.key) ? Color.leaf(app.scheme) : .secondary)
+                                    .foregroundStyle(picked.contains(item.key) ? app.accent : .secondary)
                                 SavedRow(item: item)
                             }
                             .contentShape(Rectangle())
@@ -209,7 +209,7 @@ struct SavedDetail: View {
                 Spacer()
                 if timing.kind == .word { Text("\(timing.timed) of \(timing.sung) lines").foregroundStyle(.secondary) }
             }
-            .listRowBackground(timing.kind == .word ? Color.leafSoft(app.scheme) : nil)
+            .listRowBackground(timing.kind == .word ? app.accentSoft : nil)
             Picker("Language", selection: Binding { song.language ?? "" } set: { editor.set(language: $0.filled) }) {
                 Text("Not set").tag("")
                 ForEach(Names.languages, id: \.id) { Text($0.label).tag($0.id) }

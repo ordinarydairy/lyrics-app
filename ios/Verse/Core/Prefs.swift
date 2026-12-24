@@ -18,6 +18,7 @@ final class Prefs {
     var align: LyricAlign { didSet { defaults.set(align.rawValue, forKey: "verse.align") } }
     var appearance: Appearance { didSet { defaults.set(appearance.rawValue, forKey: "verse.appearance") } }
     var language: String { didSet { defaults.set(language, forKey: "verse.lang") } }
+    var visualizer: Bool { didSet { defaults.set(visualizer, forKey: "verse.visualizer") } }
     var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "verse.onboarded") } }
     var sideBySide: Bool { didSet { defaults.set(sideBySide, forKey: "verse.sideBySide") } }
 
@@ -27,6 +28,7 @@ final class Prefs {
         align = LyricAlign(rawValue: defaults.string(forKey: "verse.align") ?? "") ?? .start
         appearance = Appearance(rawValue: defaults.string(forKey: "verse.appearance") ?? "") ?? .cover
         language = defaults.string(forKey: "verse.lang") ?? "en"
+        visualizer = defaults.object(forKey: "verse.visualizer") as? Bool ?? true
         onboarded = defaults.bool(forKey: "verse.onboarded")
         sideBySide = defaults.bool(forKey: "verse.sideBySide")
     }

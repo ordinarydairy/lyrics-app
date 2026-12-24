@@ -21,12 +21,9 @@ struct RootView: View {
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             case .search: MenuSheet { SearchPage() }
             case .saved: MenuSheet { SavedLyricsPage() }
-            case .spotify: MenuSheet { SpotifyPage() }
             }
         }
-        .alert("Verse", isPresented: Binding { app.notice != nil } set: { if !$0 { app.notice = nil } }) {
-            Button("OK") {}
-        } message: { Text(app.notice ?? "") }
+        .noticeAlert(app, showing: app.sheet == nil)
         .alert("This phone is out of room", isPresented: $store.writeFailed) {
             Button("OK") {}
         } message: { Text("The last change to a translation could not be saved. Free some storage and make it again.") }
@@ -38,10 +35,19 @@ struct RootView: View {
         .onChange(of: app.prefs.onboarded) { app.player.watch(app.prefs.onboarded) }
         .onChange(of: app.player.playing && phase == .active, initial: true) { _, on in Platform.keepAwake(on) }
         .onOpenURL { url in
-            guard url.isFileURL else { return }
+            guard url.isFileURL else { return app.finishLogIn(url) }
             Task {
                 do { app.notice = try await app.upload([url]) } catch { app.notice = error.localizedDescription }
             }
         }
+    }
+}
+
+extension View {
+    /// Says what `app.notice` holds. An open sheet has to say it itself, because an alert cannot open under a sheet.
+    func noticeAlert(_ app: AppModel, showing: Bool = true) -> some View {
+        alert("Verse", isPresented: Binding { showing && app.notice != nil } set: { if !$0, showing { app.notice = nil } }) {
+            Button("OK") {}
+        } message: { Text(app.notice ?? "") }
     }
 }

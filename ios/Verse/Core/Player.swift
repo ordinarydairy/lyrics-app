@@ -25,6 +25,8 @@ final class Player {
     var opened: Opened?
     var song: Song? { didSet { songChanged(from: oldValue) } }
     private(set) var rows: [DisplayLine] = []
+    /// When the visualizer moves.
+    private(set) var beats: [Int] = []
     var loading = false
     var error: String?
     var playbackError: String?
@@ -94,6 +96,7 @@ final class Player {
         }
         if old?.lines != song?.lines || old?.durationSecs != song?.durationSecs {
             rows = song.map { Instrumental.display($0.lines, durationSecs: $0.durationSecs ?? live?.durationSecs) } ?? []
+            beats = Visualizer.beats(song?.lines ?? [])
         }
         updateRow()
     }

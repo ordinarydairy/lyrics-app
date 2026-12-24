@@ -7,7 +7,7 @@ struct ChoiceRow: View {
     var font: Font = .body
     let isOn: Bool
     let action: () -> Void
-    @Environment(\.colorScheme) private var scheme
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         Button(action: action) {
@@ -15,13 +15,13 @@ struct ChoiceRow: View {
                 Text(title).font(font).foregroundStyle(.primary)
                 Spacer(minLength: 8)
                 if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.trailing) }
-                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.leaf(scheme)).opacity(isOn ? 1 : 0)
+                Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(app.accent).opacity(isOn ? 1 : 0)
             }
             .frame(minHeight: 30)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowBackground(isOn ? Color.leafSoft(scheme) : nil)
+        .listRowBackground(isOn ? app.accentSoft : nil)
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
@@ -36,8 +36,9 @@ struct MenuSheet<Content: View>: View {
         NavigationStack {
             content.toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .tint(Color.leaf(app.scheme))
+        .tint(app.accent)
         .preferredColorScheme(app.scheme)
+        .noticeAlert(app)
     }
 }
 
@@ -59,6 +60,9 @@ struct OptionsMenu: View {
         List {
             if player.opened != nil, player.now != nil {
                 Section { Button("Follow Spotify") { dismiss(); player.followSpotify() } }
+            }
+            if player.live == nil {
+                Section { Button("Find a song") { app.sheet = .search } }
             }
             Section {
                 HStack {
@@ -90,11 +94,11 @@ struct OptionsMenu: View {
                     HStack {
                         Text("Saved lyrics")
                         Spacer()
-                        if inUse != nil { Image(systemName: "checkmark").foregroundStyle(Color.leaf(app.scheme)) }
+                        if inUse != nil { Image(systemName: "checkmark").foregroundStyle(app.accent) }
                         Text(inUse == nil ? songCount(app.store.summaries.count) : "In use for this song").foregroundStyle(.secondary)
                     }
                 }
-                .listRowBackground(inUse == nil ? nil : Color.leafSoft(app.scheme))
+                .listRowBackground(inUse == nil ? nil : app.accentSoft)
             } footer: {
                 if let inUse, song?.isTranslated != true {
                     if let language = inUse.language, language != app.prefs.language {
@@ -123,7 +127,7 @@ struct OptionsMenu: View {
             if player.live != nil || player.opened != nil {
                 Section { Button("Reload lyrics") { dismiss(); player.reload() } }
             }
-            if let share { Section { ShareLink(item: share) { Label("Share song", systemImage: "square.and.arrow.up").foregroundStyle(Color.leaf(app.scheme)) } } }
+            if let share { Section { ShareLink(item: share) { Label("Share song", systemImage: "square.and.arrow.up").foregroundStyle(app.accent) } } }
         }
         .groupedList()
         .navigationTitle(song?.title ?? player.live?.title ?? "Lyrics options")
@@ -220,10 +224,21 @@ struct SettingsMenu: View {
                 }
             }
             Section {
-                link("Spotify", app.spotify.isConnected ? "Connected" : "Not connected") { SpotifyPage() }
                 link("Saved translations", songCount(app.store.summaries.count)) { SavedPage() }
             }
-            Section("Display") {
+            Section {
+                if app.spotify.isConnected {
+                    HStack {
+                        Text("Spotify")
+                        Spacer()
+                        Text("Connected").foregroundStyle(.secondary)
+                    }
+                    Button("Log out", role: .destructive) { app.logOut() }
+                } else {
+                    Button("Log in to Spotify") { app.logIn() }
+                }
+            } footer: { if !app.spotify.isConnected { Text("Verse follows the song that is playing. Controlling it needs Spotify Premium.") } }
+            Section {
                 link("Font", prefs.font.name) { FontPage() }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Alignment")
@@ -241,6 +256,9 @@ struct SettingsMenu: View {
                     .pickerStyle(.segmented)
                     .labelsHidden()
                 }
+                Toggle("Background visualizer", isOn: $prefs.visualizer)
+            } header: { Text("Display") } footer: {
+                Text("The visualizer moves with the words of the song. iOS does not let Verse hear the music.")
             }
             Section {
                 SecureField("Gemini API key", text: $geminiKey)

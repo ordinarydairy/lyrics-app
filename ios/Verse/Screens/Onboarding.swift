@@ -46,11 +46,11 @@ struct Onboarding: View {
             HStack {
                 Text(label)
                 Spacer()
-                if isOn { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Color.leaf(.light)) }
+                if isOn { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(app.accent) }
             }
             .padding(.horizontal, 16)
             .frame(minHeight: 50)
-            .background(isOn ? Color.leafSoft(.light) : .clear)
+            .background(isOn ? app.accentSoft : .clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

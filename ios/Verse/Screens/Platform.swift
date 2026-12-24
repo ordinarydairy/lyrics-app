@@ -84,10 +84,6 @@ extension ToolbarItemPlacement {
 
 extension Color {
     init(_ rgb: RGB) { self.init(.sRGB, red: rgb.r / 255, green: rgb.g / 255, blue: rgb.b / 255) }
-
-    /// The one green, for what is chosen or in use.
-    static func leaf(_ scheme: ColorScheme) -> Color { Color(RGB(hex: scheme == .dark ? 0x8fbfa6 : 0x2f5f4a)) }
-    static func leafSoft(_ scheme: ColorScheme) -> Color { Color(RGB(hex: scheme == .dark ? 0x24352c : 0xe7f0eb)) }
 }
 
 extension Theme {

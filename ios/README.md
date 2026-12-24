@@ -14,19 +14,22 @@ The first build takes a few minutes, because `build-engine.sh` compiles the engi
 
 With a free Apple ID, the app stops opening after 7 days and has to be installed again. The paid developer program removes that and adds TestFlight.
 
-## Connect Spotify
+## Log in to Spotify
 
-In Verse, open **Settings**, then **Spotify**, and press **Connect Spotify**. The Client ID is built in (`ownClientId` in `Verse/Core/Spotify.swift`). For this to work, its app in the [Spotify dashboard](https://developer.spotify.com/dashboard) needs:
+Press **Log in to Spotify** in Verse. It opens the Spotify app when that is installed, and Spotify's login page when it is not. Spotify's own [iOS kit](https://github.com/spotify/ios-sdk) does this; Xcode downloads it on the first build.
 
-1. Web API turned on.
-2. `verse-lyrics://callback` as a Redirect URI.
-3. Every listener's Spotify account on its user list.
+Whoever builds the app sets this up once, in its entry in the [Spotify dashboard](https://developer.spotify.com/dashboard):
 
-To use another Spotify app, paste its Client ID on the same page.
+1. Turn on Web API and iOS SDK.
+2. Add `verse-lyrics://callback` as a Redirect URI.
+3. Add the app's bundle identifier, `com.ordinarydairy.verse` or your own, under iOS app bundles.
+4. Add every listener's Spotify account to the user list.
 
-As of December 2026, a hobby app needs Spotify Premium and allows up to five users, each added by hand in the dashboard. Spotify allows an app's own address as a Redirect URI, but some people report the dashboard refusing one as insecure for new apps. If that happens, the app needs an `https` address that it owns (a universal link).
+The Client ID is `clientId` in `Verse/Core/Spotify.swift`.
 
-Spotify cannot be installed in the Simulator, but the Simulator can follow Spotify playing on another device. Without Spotify, **Find a song** and saved songs still work.
+As of December 2026, a hobby app needs Spotify Premium and allows up to five users, each added by hand in the dashboard. Some people report the dashboard refusing an app's own address as a Redirect URI for new apps. If that happens, the app needs an `https` address that it owns (a universal link).
+
+Spotify cannot be installed in the Simulator, so there the login page opens. Without Spotify, **Find a song** and saved songs still work.
 
 ## Bring saved songs over
 
@@ -34,7 +37,7 @@ In the web app, open Saved translations, press Select, and save as JSON. Send th
 
 ## What is different from the web app
 
-- There is no background visualizer. It listens to the Mac's sound, which iOS does not allow.
+- The background visualizer moves with the words of the song. On the Mac it listens to the sound, which iOS does not allow.
 - Gringoire stays on the Mac.
 - A song can be found by name and read without Spotify.
 - The menus use iOS lists and sheets.

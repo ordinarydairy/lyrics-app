@@ -179,8 +179,10 @@ Buttons and search fields are pills. Tags are 5px rounded rectangles. The deskto
 
 ### iPhone app
 - The lyrics screen follows this document: same colors, type sizes, word easing and player card. Text colors are checked against the cover for contrast
-- Menus are iOS lists in sheets, set in the system font. The picked row keeps the leaf wash and tick. Lyrics options opens at half height so the lyrics stay in view
-- The top bar adds Find a song. Share sits in Lyrics options
+- The accent is the strongest color of the album cover, or indigo (#5856d6) when there is no cover or it has hardly any color. It replaces the leaf green everywhere in the iPhone app, and shifts darker or lighter until it can be read
+- The background visualizer moves with the words as they are sung, in the cover's color. It sinks away when the song stops, and stays still with Reduce Motion
+- Menus are iOS lists in sheets, set in the system font. The picked row has a pale wash of the accent and a tick. Lyrics options opens at half height so the lyrics stay in view
+- Find a song is on the start screen, and in Lyrics options when Spotify has no song. Share sits in Lyrics options
 - After the listener scrolls away, a pill offers the way back to the current line
 - Fields in the editor are pale instead of card-colored, so a long list stays light
 

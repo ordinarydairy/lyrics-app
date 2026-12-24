@@ -56,10 +56,7 @@ func memorySecrets() -> Secrets {
 
 @MainActor func connected(_ server: PretendSpotify, _ secrets: Secrets = memorySecrets(), _ defaults: UserDefaults = freshDefaults()) async throws -> Spotify {
     let spotify = Spotify(defaults: defaults, secrets: secrets) { try await server.answer($0) }
-    spotify.clientId = String(repeating: "a1", count: 16)
-    let signIn = spotify.startSignIn()
-    let state = URLComponents(url: signIn.url, resolvingAgainstBaseURL: false)!.queryItems!.first { $0.name == "state" }!.value!
-    try await spotify.finishSignIn(signIn, callback: URL(string: "verse-lyrics://callback?code=c&state=\(state)")!)
+    spotify.connect(.init(access: "a0", refresh: "r0", expires: .now + 3600))
     return spotify
 }
 
@@ -68,22 +65,11 @@ func memorySecrets() -> Secrets {
 }
 
 @MainActor func runSpotify() async throws {
-    // The example in RFC 7636.
-    same("the sign-in code is hashed as the standard says", Spotify.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
-
     let server = PretendSpotify(), secrets = memorySecrets(), defaults = freshDefaults()
-    let plain = Spotify(defaults: defaults, secrets: secrets) { try await server.answer($0) }
-    check("the app comes with a Client ID", Spotify.isClientId(plain.clientId) && !plain.isConnected)
     let spotify = try await connected(server, secrets, defaults)
     check("signing in connects", spotify.isConnected)
-    check("the redirect is sent as registered", server.lastForm.contains("redirect_uri=verse-lyrics%3A%2F%2Fcallback"), server.lastForm)
     check("the sign-in is kept", Spotify(defaults: defaults, secrets: secrets) { try await server.answer($0) }.isConnected)
-    let forged = spotify.startSignIn()
-    do {
-        try await spotify.finishSignIn(forged, callback: URL(string: "verse-lyrics://callback?code=c&state=other")!)
-        check("an answer to someone else's sign-in is refused", false)
-    } catch { check("an answer to someone else's sign-in is refused", server.refreshes == 1) }
-
+    check("a new install starts logged out", !Spotify(defaults: freshDefaults(), secrets: secrets) { try await server.answer($0) }.isConnected)
     let nothing = try await spotify.now()
     check("nothing playing is not an error", nothing == nil)
     server.play("Lamp", at: 12)
@@ -97,7 +83,9 @@ func memorySecrets() -> Secrets {
     async let b = spotify.now()
     async let c = spotify.now()
     let all = try await [a, b, c]
-    check("three requests with an old token renew it once", all.allSatisfy { $0 != nil } && server.refreshes == 2, "\(server.refreshes) \(server.log)")
+    check("three requests with an old token renew it once", all.allSatisfy { $0 != nil } && server.refreshes == 1, "\(server.refreshes) \(server.log)")
+
+    same("renewing sends the Client ID and the last token", server.lastForm, "client_id=\(Spotify.clientId)&grant_type=refresh_token&refresh_token=r0")
 
     try await spotify.run(.seek(3.5))
     check("seeking sends milliseconds", server.log.last?.hasPrefix("PUT /v1/me/player/seek?position_ms=3500 ") == true, server.log.last ?? "")
@@ -293,6 +281,14 @@ private final class PretendLibrary: @unchecked Sendable {
     await settle(p)
     check("reload tries again", p.error == nil && p.song != nil)
     p.watch(false)
+}
+
+func runVisualizer() {
+    let beats = Visualizer.beats(lamp().lines)
+    same("the visualizer moves with words, and with a line that has none", beats, [1000, 1400, 3000, 5000])
+    let sung = Visualizer.heights(at: 1100, beats: beats), quiet = Visualizer.heights(at: 30000, beats: beats)
+    check("bars rise on a word and rest without one", sung.max()! > 0.5 && quiet.max()! < 0.2, "\(sung.max()!) \(quiet.max()!)")
+    check("and never leave their space", (0..<8000).allSatisfy { Visualizer.heights(at: $0, beats: Array(0..<8000)).allSatisfy { 0.04...1 ~= $0 } || $0 > 200 })
 }
 
 func runEngine() async throws {

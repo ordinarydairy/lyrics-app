@@ -35,6 +35,7 @@ try await runFiles()
 await runTheme()
 try await runSpotify()
 try await runPlayer()
+runVisualizer()
 try await runEngine()
 
 print(failures == 0 ? "All checks passed" : "\(failures) failed")

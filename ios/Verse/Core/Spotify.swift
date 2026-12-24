@@ -1,9 +1,8 @@
-import CryptoKit
 import Foundation
 import Observation
 
-/// Reads and controls the song in Spotify over its Web API. The listener signs in on Spotify's own page, and the
-/// app only keeps the tokens it gets back.
+/// Reads and controls the song in Spotify over its Web API. The listener logs in with Spotify, and the app
+/// only keeps the tokens it gets back.
 @MainActor @Observable
 final class Spotify {
     enum Problem: Error, Equatable {
@@ -19,10 +18,10 @@ final class Spotify {
 
         var message: String {
             switch self {
-            case .signedOut: "Spotify signed Verse out. Connect it again in Settings."
+            case .signedOut: "Spotify logged Verse out. Log in again in Settings."
             case .noDevice: "Open Spotify and start a song, then try again."
             case .premium: "Spotify only lets Premium accounts be controlled from other apps."
-            case .notAllowed: "This Spotify account is not on the user list of your Spotify app. Add it in the Spotify dashboard."
+            case .notAllowed: "This Spotify account has not been invited to Verse yet."
             case .busy: "Spotify asked for a short break. Verse will try again soon."
             case .failed: "Spotify could not be reached. Check the connection and try again."
             }
@@ -35,22 +34,20 @@ final class Spotify {
 
     static let scheme = "verse-lyrics"
     static let redirect = "verse-lyrics://callback"
-    /// The Spotify app Verse is registered as. This is public by design: signing in with PKCE needs no secret.
-    static let ownClientId = "d9dd0ac3215d427598b8f63b025b6b7d"
-    private static let scopes = "user-read-playback-state user-modify-playback-state"
+    /// The Spotify app Verse is registered as. This is public by design: the login needs no secret.
+    static let clientId = "d9dd0ac3215d427598b8f63b025b6b7d"
     private static let tokenName = "spotify.tokens"
-    private static let clientName = "verse.spotifyClientId"
+    private static let connectedName = "verse.spotifyConnected"
 
-    var clientId: String { didSet { defaults.set(clientId, forKey: Self.clientName) } }
     private(set) var isConnected = false
 
-    @ObservationIgnored private var tokens: Tokens?
+    @ObservationIgnored private var tokens: Session?
     @ObservationIgnored private var renewing: Task<String, Error>?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let secrets: Secrets
     @ObservationIgnored private let send: Transport
 
-    private struct Tokens: Codable {
+    struct Session: Codable, Equatable {
         var access: String
         var refresh: String
         var expires: Date
@@ -60,11 +57,9 @@ final class Spotify {
         self.defaults = defaults
         self.secrets = secrets
         send = transport
-        let used = defaults.string(forKey: Self.clientName)
-        clientId = used ?? Self.ownClientId
-        // iOS keeps the keychain when an app is deleted. A sign-in from before that may belong to another Client ID.
-        if used != nil, let saved = secrets.read(Self.tokenName) {
-            tokens = try? JSONDecoder().decode(Tokens.self, from: Data(saved.utf8))
+        // iOS keeps the keychain when an app is deleted. After a new install, the listener starts logged out.
+        if defaults.bool(forKey: Self.connectedName), let saved = secrets.read(Self.tokenName) {
+            tokens = try? JSONDecoder().decode(Session.self, from: Data(saved.utf8))
         }
         isConnected = tokens != nil
     }
@@ -80,43 +75,16 @@ final class Spotify {
 
     // MARK: Signing in
 
-    struct SignIn {
-        let url: URL
-        fileprivate let verifier: String
-        fileprivate let state: String
+    /// Keeps the sign-in that Spotify's login gave.
+    func connect(_ session: Session) {
+        keep(session)
+        defaults.set(true, forKey: Self.connectedName)
     }
 
-    static func isClientId(_ text: String) -> Bool { text.trimmed.matches(Pattern("^[0-9a-fA-F]{32}$")) }
-
-    func startSignIn() -> SignIn {
-        let verifier = Self.random(), state = Self.random()
-        var url = URLComponents(string: "https://accounts.spotify.com/authorize")!
-        url.queryItems = [
-            .init(name: "client_id", value: clientId),
-            .init(name: "response_type", value: "code"),
-            .init(name: "redirect_uri", value: Self.redirect),
-            .init(name: "scope", value: Self.scopes),
-            .init(name: "code_challenge_method", value: "S256"),
-            .init(name: "code_challenge", value: Self.challenge(verifier)),
-            .init(name: "state", value: state),
-        ]
-        return SignIn(url: url.url!, verifier: verifier, state: state)
-    }
-
-    func finishSignIn(_ signIn: SignIn, callback: URL) async throws {
-        let items = URLComponents(url: callback, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
-        guard value("state") == signIn.state, let code = value("code") else {
-            throw Failure(value("error") == "access_denied" ? "Spotify was not connected." : "Spotify did not finish signing in. Try again.")
-        }
-        do {
-            _ = try await token([
-                "grant_type": "authorization_code", "code": code, "redirect_uri": Self.redirect, "code_verifier": signIn.verifier,
-            ])
-            defaults.set(clientId, forKey: Self.clientName)
-        } catch {
-            throw Failure("Spotify did not finish signing in. Check the Client ID and try again.")
-        }
+    private func keep(_ session: Session) {
+        tokens = session
+        secrets.write(Self.tokenName, String(decoding: (try? JSONEncoder().encode(session)) ?? Data(), as: UTF8.self))
+        isConnected = true
     }
 
     func disconnect() {
@@ -124,17 +92,8 @@ final class Spotify {
         renewing = nil
         tokens = nil
         secrets.write(Self.tokenName, nil)
+        defaults.removeObject(forKey: Self.connectedName)
         isConnected = false
-    }
-
-    nonisolated static func challenge(_ verifier: String) -> String {
-        base64(Data(SHA256.hash(data: Data(verifier.utf8))))
-    }
-
-    private static func random() -> String { base64(Data((0..<48).map { _ in UInt8.random(in: .min ... .max) })) }
-
-    private nonisolated static func base64(_ data: Data) -> String {
-        data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
 
     private struct TokenReply: Decodable {
@@ -148,18 +107,15 @@ final class Spotify {
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         let allowed = CharacterSet.alphanumerics.union(.init(charactersIn: "-._~"))
-        request.httpBody = Data(fields.merging(["client_id": clientId]) { a, _ in a }.sorted { $0.key < $1.key }
+        request.httpBody = Data(fields.merging(["client_id": Self.clientId]) { a, _ in a }.sorted { $0.key < $1.key }
             .map { "\($0.key)=\($0.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")" }.joined(separator: "&").utf8)
         let (data, response) = try await ask(request)
         if [400, 401].contains(response.statusCode) { throw Problem.signedOut }
         guard response.statusCode == 200, let reply = try? JSONDecoder().decode(TokenReply.self, from: data),
               let refresh = reply.refresh_token ?? tokens?.refresh else { throw Problem.failed }
         try Task.checkCancellation()
-        let next = Tokens(access: reply.access_token, refresh: refresh, expires: .now + reply.expires_in)
-        tokens = next
-        secrets.write(Self.tokenName, String(decoding: (try? JSONEncoder().encode(next)) ?? Data(), as: UTF8.self))
-        isConnected = true
-        return next.access
+        keep(Session(access: reply.access_token, refresh: refresh, expires: .now + reply.expires_in))
+        return reply.access_token
     }
 
     /// Spotify swaps the refresh token each time it is used, so two requests must never renew at once.
