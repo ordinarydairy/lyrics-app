@@ -16,11 +16,13 @@ With a free Apple ID, the app stops opening after 7 days and has to be installed
 
 ## Connect Spotify
 
-In Verse, open **Settings**, then **Spotify**. The page walks through it once:
+In Verse, open **Settings**, then **Spotify**, and press **Connect Spotify**. The Client ID is built in (`ownClientId` in `Verse/Core/Spotify.swift`). For this to work, its app in the [Spotify dashboard](https://developer.spotify.com/dashboard) needs:
 
-1. Create an app in the [Spotify dashboard](https://developer.spotify.com/dashboard) and choose Web API.
-2. Add `verse-lyrics://callback` as its Redirect URI.
-3. Paste its Client ID into Verse and press **Connect Spotify**.
+1. Web API turned on.
+2. `verse-lyrics://callback` as a Redirect URI.
+3. Every listener's Spotify account on its user list.
+
+To use another Spotify app, paste its Client ID on the same page.
 
 As of December 2026, a hobby app needs Spotify Premium and allows up to five users, each added by hand in the dashboard. Spotify allows an app's own address as a Redirect URI, but some people report the dashboard refusing one as insecure for new apps. If that happens, the app needs an `https` address that it owns (a universal link).
 

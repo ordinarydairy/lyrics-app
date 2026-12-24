@@ -35,6 +35,8 @@ final class Spotify {
 
     static let scheme = "verse-lyrics"
     static let redirect = "verse-lyrics://callback"
+    /// The Spotify app Verse is registered as. This is public by design: signing in with PKCE needs no secret.
+    static let ownClientId = "d9dd0ac3215d427598b8f63b025b6b7d"
     private static let scopes = "user-read-playback-state user-modify-playback-state"
     private static let tokenName = "spotify.tokens"
     private static let clientName = "verse.spotifyClientId"
@@ -58,9 +60,10 @@ final class Spotify {
         self.defaults = defaults
         self.secrets = secrets
         send = transport
-        clientId = defaults.string(forKey: Self.clientName) ?? ""
-        // iOS keeps the keychain when an app is deleted. Without a Client ID the old sign-in is of no use.
-        if !clientId.isEmpty, let saved = secrets.read(Self.tokenName) {
+        let used = defaults.string(forKey: Self.clientName)
+        clientId = used ?? Self.ownClientId
+        // iOS keeps the keychain when an app is deleted. A sign-in from before that may belong to another Client ID.
+        if used != nil, let saved = secrets.read(Self.tokenName) {
             tokens = try? JSONDecoder().decode(Tokens.self, from: Data(saved.utf8))
         }
         isConnected = tokens != nil
@@ -110,6 +113,7 @@ final class Spotify {
             _ = try await token([
                 "grant_type": "authorization_code", "code": code, "redirect_uri": Self.redirect, "code_verifier": signIn.verifier,
             ])
+            defaults.set(clientId, forKey: Self.clientName)
         } catch {
             throw Failure("Spotify did not finish signing in. Check the Client ID and try again.")
         }

@@ -72,6 +72,8 @@ func memorySecrets() -> Secrets {
     same("the sign-in code is hashed as the standard says", Spotify.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
 
     let server = PretendSpotify(), secrets = memorySecrets(), defaults = freshDefaults()
+    let plain = Spotify(defaults: defaults, secrets: secrets) { try await server.answer($0) }
+    check("the app comes with a Client ID", Spotify.isClientId(plain.clientId) && !plain.isConnected)
     let spotify = try await connected(server, secrets, defaults)
     check("signing in connects", spotify.isConnected)
     check("the redirect is sent as registered", server.lastForm.contains("redirect_uri=verse-lyrics%3A%2F%2Fcallback"), server.lastForm)

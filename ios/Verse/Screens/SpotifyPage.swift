@@ -21,9 +21,18 @@ struct SpotifyPage: View {
                 } footer: { Text("Verse reads the song that is playing and can play, pause, skip and seek. It does this from this phone.") }
             } else {
                 Section {
-                    Text("1. Open the Spotify dashboard and create an app. Choose Web API when it asks.")
-                    Link("Open the Spotify dashboard", destination: URL(string: "https://developer.spotify.com/dashboard")!)
-                    Text("2. Add this as its Redirect URI:")
+                    Button(working ? "Connecting" : "Connect Spotify") { connect() }
+                        .disabled(working || !Spotify.isClientId(spotify.clientId))
+                } footer: {
+                    if let error { Text(error).foregroundStyle(.primary) } else {
+                        Text("You sign in on Spotify's own page. You need a Premium account, and it has to be on the user list of the Spotify app below.")
+                    }
+                }
+                Section {
+                    TextField("Client ID", text: $spotify.clientId).font(.body.monospaced()).plainTyping()
+                    if spotify.clientId != Spotify.ownClientId {
+                        Button("Use Verse's Client ID") { spotify.clientId = Spotify.ownClientId }
+                    }
                     Button {
                         Platform.copy(Spotify.redirect)
                         copied = true
@@ -34,14 +43,9 @@ struct SpotifyPage: View {
                             Text(copied ? "Copied" : "Copy")
                         }
                     }
-                    Text("3. Paste its Client ID here:")
-                    TextField("Client ID", text: $spotify.clientId).font(.body.monospaced()).plainTyping()
-                    Button(working ? "Connecting" : "Connect Spotify") { connect() }
-                        .disabled(working || !Spotify.isClientId(spotify.clientId))
-                } header: { Text("One-time setup") } footer: {
-                    if let error { Text(error).foregroundStyle(.primary) } else {
-                        Text("Spotify asks everyone who uses an app like this one to register it. You need a Premium account. Up to five people you add in the dashboard can use the same Client ID.")
-                    }
+                    Link("Open the Spotify dashboard", destination: URL(string: "https://developer.spotify.com/dashboard")!)
+                } header: { Text("Spotify app") } footer: {
+                    Text("To use a Spotify app of your own, create one in the dashboard with Web API, add the address above as its Redirect URI, and paste its Client ID here.")
                 }
             }
         }
