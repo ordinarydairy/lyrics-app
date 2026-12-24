@@ -19,7 +19,6 @@ struct RootView: View {
                 MenuSheet { OptionsMenu() }
                     .presentationDetents([.medium, .large])
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-            case .search: MenuSheet { SearchPage() }
             case .saved: MenuSheet { SavedLyricsPage() }
             }
         }
@@ -31,6 +30,8 @@ struct RootView: View {
             if phase != .active { app.player.writeTyped() }
             // The song keeps playing in Spotify, so there is nothing to follow while Verse is out of sight.
             if phase != .inactive { app.player.watch(phase == .active && app.prefs.onboarded) }
+            // The lyrics go on in the widgets from here.
+            if phase == .background { Platform.refreshWidgets() }
         }
         .onChange(of: app.prefs.onboarded) { app.player.watch(app.prefs.onboarded) }
         .onChange(of: app.player.playing && phase == .active, initial: true) { _, on in Platform.keepAwake(on) }

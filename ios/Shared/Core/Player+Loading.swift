@@ -96,7 +96,6 @@ extension Player {
 
     /// Drops what is loading, reads Spotify again and looks the lyrics up from the start.
     func reload() {
-        if case .found(let hit)? = opened { return open(hit) }
         if case .saved(let item)? = opened { return open(item) }
         loadCount += 1
         let turn = loadCount
@@ -116,7 +115,7 @@ extension Player {
 
     func changeLanguage(_ language: String) {
         prefs.language = language
-        if case .found(let hit)? = opened { open(hit) } else if let live { load(live) }
+        if let live { load(live) }
     }
 
     func changeSource(_ next: String) {
@@ -179,42 +178,6 @@ extension Player {
             loading = false
             if let shown = readable() { return start(shown) }
             error = "This song was saved without its original lyrics, and they could not be loaded. Try again when you are online."
-        }
-    }
-
-    /// Opens a song from the search.
-    func open(_ hit: TrackHit) {
-        loadCount += 1
-        let turn = loadCount
-        opened = .found(hit)
-        error = nil
-        loading = true
-        closeEditor()
-        if song?.source != hit.source || song?.id != hit.id { song = nil }
-        move(to: 0, playing: false)
-        let query = LyricsQuery(
-            source: hit.source, id: hit.id, title: hit.title, artist: hit.artist, album: hit.album,
-            duration: hit.durationSecs, lang: prefs.language
-        )
-        Task {
-            var found = try? await library.lyrics(query)
-            if found == nil {
-                try? await Task.sleep(for: retryDelay)
-                guard turn == loadCount else { return }
-                found = try? await library.lyrics(query)
-            }
-            guard turn == loadCount else { return }
-            loading = false
-            guard var found else {
-                error = "Lyrics could not be loaded for this song."
-                return
-            }
-            found.title = found.title.filled ?? hit.title
-            found.artist = found.artist.filled ?? hit.artist
-            found.coverUrl = found.coverUrl ?? hit.coverUrl
-            found.durationSecs = found.durationSecs ?? hit.durationSecs
-            let saved = store.find(title: found.title, artist: found.artist, trackId: nil)
-            show(Lyrics.forLanguage(Lyrics.applying(saved, to: found), prefs.language))
         }
     }
 

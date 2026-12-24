@@ -17,7 +17,7 @@ final class SpotifySignIn: NSObject {
     )
 
     func start() {
-        manager.initiateSession(with: [.userReadPlaybackState, .userModifyPlaybackState], options: .default, campaign: nil)
+        manager.initiateSession(with: [.userReadPlaybackState, .userReadCurrentlyPlaying, .userModifyPlaybackState], options: .default, campaign: nil)
     }
 
     /// Takes the answer when the Spotify app sends the listener back.

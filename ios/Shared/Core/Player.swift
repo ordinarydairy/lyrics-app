@@ -7,7 +7,6 @@ final class Player {
     /// A song the listener opened, which plays with Verse's own playhead instead of following Spotify.
     enum Opened: Equatable {
         case saved(SavedSummary)
-        case found(TrackHit)
     }
 
     let store: SavedStore
@@ -25,8 +24,6 @@ final class Player {
     var opened: Opened?
     var song: Song? { didSet { songChanged(from: oldValue) } }
     private(set) var rows: [DisplayLine] = []
-    /// When the visualizer moves.
-    private(set) var beats: [Int] = []
     var loading = false
     var error: String?
     var playbackError: String?
@@ -96,7 +93,6 @@ final class Player {
         }
         if old?.lines != song?.lines || old?.durationSecs != song?.durationSecs {
             rows = song.map { Instrumental.display($0.lines, durationSecs: $0.durationSecs ?? live?.durationSecs) } ?? []
-            beats = Visualizer.beats(song?.lines ?? [])
         }
         updateRow()
     }
@@ -173,7 +169,7 @@ final class Player {
         } catch let problem as Spotify.Problem {
             missed += 1
             playbackError = problem.message
-            if case .busy(let seconds) = problem { return max(3, min(seconds, 600)) }
+            if case .busy(let seconds) = problem { return max(3, seconds) }
             // One missed answer is a hiccup. After a few, stop waiting for Spotify.
             if problem == .signedOut || problem == .notAllowed || missed == 3 { take(nil) }
             if !spotify.isConnected { watch(false) }

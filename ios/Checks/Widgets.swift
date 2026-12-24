@@ -1,0 +1,131 @@
+import Foundation
+
+/// Half a minute of a drum at a steady speed, over a quiet hum.
+private func drum(_ speed: Double, first: Double) -> [Float] {
+    let rate = 22050.0, beat = 60 / speed
+    return (0..<Int(rate * 30)).map { i -> Float in
+        let at = Double(i) / rate, turn = at * 2 * Double.pi
+        let since = (at - first).truncatingRemainder(dividingBy: beat)
+        let age = since < 0 ? since + beat : since
+        let hit: Double = sin(turn * 90) + 0.5 * sin(turn * 2400)
+        return Float(0.02 * sin(turn * 220) + 0.6 * exp(-age * 30) * hit)
+    }
+}
+
+func runVisualizer() {
+    for speed in [87.0, 104.5, 128, 171] {
+        guard let sound = SoundReader.measure(drum(speed, first: 0.13)) else { check("a sample at \(speed) is read", false); continue }
+        let found = 60 / sound.beat
+        check("the beat of a sample at \(speed) is found", [0.5, 1, 2].contains { abs(found / speed - $0) < 0.0001 }, "\(found)")
+        // The song starts its beats at 0.31, and is sung on every other one.
+        let words = (0..<60).map { 0.31 + Double($0) * 2 * 60 / speed }
+        let song = sound.aligned(to: words)
+        func strength(_ at: Double) -> Double { song.heights(at: at).reduce(0, +) }
+        // Three minutes in, long after the sample has started over.
+        let late = (0..<40).map { 0.31 + (180 + Double($0)) * 60 / speed }
+        let on = late.map { strength($0 + 0.06) }.reduce(0, +), off = late.map { strength($0 - 0.06) }.reduce(0, +)
+        check("the bars jump on the beat at \(speed), three minutes in", on > off * 1.5, "\(on) \(off)")
+        check("and stay in their space", stride(from: 0.0, to: 90, by: 0.013).allSatisfy { song.heights(at: $0).allSatisfy { 0.04...1 ~= $0 } })
+    }
+    check("a sample of a second is refused", SoundReader.measure([Float](repeating: 0.1, count: 22050)) == nil)
+    check("silence does not break the bars", SoundReader.measure([Float](repeating: 0, count: 22050 * 30))?.heights(at: 4).allSatisfy(\.isFinite) == true)
+
+    func track(_ name: String, _ artist: String, _ secs: Double) -> SongSamples.Track {
+        .init(trackName: name, artistName: artist, trackTimeMillis: secs * 1000, previewUrl: name)
+    }
+    func best(_ tracks: [SongSamples.Track]) -> String? { SongSamples.best(tracks, "Lamp (feat. Bo)", "Mira, Bo", 200)?.previewUrl }
+    same("the recording of the right length is taken", best([track("Lamp (Live)", "Mira", 240), track("Lamp - Single", "Mira", 200.4)]), "Lamp - Single")
+    same("a title in another alphabet needs the artist and the length", best([track("灯", "Mira", 200.3), track("雨", "Mira", 203)]), "灯")
+    same("another song of that length is not taken", best([track("Rain", "Someone", 200)]), nil)
+}
+
+@MainActor func runWidgets() async throws {
+    let start = Date(timeIntervalSince1970: 1000)
+    func song(_ title: String, offset: Int = 0) -> WidgetSong {
+        let rows = [1000, 3000, 5000].enumerated().map { DisplayLine(id: $0.offset, line: LyricLine(timeMs: $0.element, original: "\($0.offset)"), songIndex: $0.offset, isInstrumental: false) }
+        return WidgetSong(title: title, artist: "", rows: rows, isTranslated: false, offsetMs: offset, durationSecs: 60, theme: .light)
+    }
+    func told(_ plan: WidgetPlan) -> [String] {
+        plan.moments.map { moment in
+            let at = (moment.date.timeIntervalSince(start) * 10).rounded() / 10
+            if case .song(let song, let row, _) = moment.content { return "\(at) \(song.title) \(row.map(String.init) ?? "-")" }
+            return "\(at) note"
+        }
+    }
+    let plan = WidgetPlan.playing([song("A"), song("B", offset: 500)], position: 3.5, now: start)
+    same("a widget knows every line of the songs to come", told(plan), ["0.0 A 1", "1.5 A 2", "56.5 B -", "58.0 B 0", "60.0 B 1", "62.0 B 2", "121.5 note"])
+    same("and asks Spotify again after them", plan.next, start + 117.5)
+    let long = WidgetPlan.playing((0..<90).map { song("\($0)") }, position: 2, now: start)
+    check("a long queue is cut, not dropped", long.moments.count == WidgetPlan.most && long.next! >= long.moments.last!.date)
+
+    let server = PretendSpotify(), secrets = memorySecrets(), store = freshStore()
+    let spotify = try await connected(server, secrets, store.defaults)
+    let library = Library(
+        lyrics: { query in
+            guard query.title != "None" else { throw Failure("none") }
+            return Song(id: query.title!, source: "qq", title: query.title!, artist: "Mira", album: "", translationKind: "none", synced: true, wordSynced: false,
+                        lines: [LyricLine(timeMs: 1000, original: query.title!)], sample: false)
+        },
+        sources: { _ in [] }, search: { _ in [] }, align: { _ in throw Failure("no") }
+    )
+    func widget(_ spotify: Spotify) -> WidgetLyrics {
+        WidgetLyrics(store: store, prefs: Prefs(defaults: store.defaults), spotify: spotify, library: library, cover: { _ in nil }, patience: 2)
+    }
+    func contents(_ plan: WidgetPlan) -> [String] {
+        var out: [String] = []
+        for moment in plan.moments {
+            if case .song(let song, _, let playing) = moment.content {
+                let text = "\(song.title) \(song.rows.count)\(playing ? "" : " paused")"
+                if out.last != text { out.append(text) }
+            } else if case .note(let title, _) = moment.content { out.append(title) }
+        }
+        return out
+    }
+    let quiet = await widget(spotify).plan()
+    same("a widget says when nothing plays", contents(quiet), ["Nothing is playing"])
+    server.play("Lamp", at: 2)
+    server.queue = ["Dusk", "None"]
+    let playing = await widget(spotify).plan()
+    same("it shows the song and the ones after it", contents(playing), ["Lamp 2", "Dusk 2", "None 0", "Waiting for Spotify"])
+    server.play("Lamp", at: 2, playing: false)
+    let paused = await widget(spotify).plan()
+    same("a paused song stands still", contents(paused), ["Lamp 2 paused"])
+    let out = await widget(Spotify(defaults: freshDefaults(), secrets: secrets, isGuest: true) { try await server.answer($0) }).plan()
+    check("without a login it asks for one", contents(out) == ["Verse"] && out.next == nil)
+
+    // The app and a widget share one login, and Spotify takes each refresh token only once.
+    let guest = Spotify(defaults: store.defaults, secrets: secrets, isGuest: true) { try await server.answer($0) }
+    server.expired = true
+    _ = try await spotify.now()
+    let count = server.refreshes
+    server.wanted = "Bearer a\(count)"
+    _ = try await guest.now()
+    same("a widget uses the login the app renewed", server.refreshes, count)
+    server.wanted = nil
+    server.refuseRefresh = true
+    server.expired = true
+    guest.renewalWait = .milliseconds(5)
+    do { _ = try await guest.now() } catch {}
+    check("a widget never logs the app out", secrets.read("spotify.tokens") != nil && store.defaults.bool(forKey: "verse.spotifyConnected"))
+    server.refuseRefresh = false
+    server.expired = false
+
+    // Saves made while a widget looks songs up have to stay as they are.
+    let folder = work.appending(path: UUID().uuidString, directoryHint: .isDirectory), defaults = freshDefaults()
+    let mine = SavedStore(folder: folder, defaults: defaults)
+    var lamp = try await library.lyrics(.init(title: "Lamp"))
+    lamp.lines[0].translation = "First"
+    let key = mine.save(lamp, language: "en", trackId: nil)
+    let reader = SavedStore(folder: folder, defaults: defaults, isReadOnly: true)
+    reader.remember(track: "spotify:track:Lamp", for: reader[key]!.named(by: key))
+    same("a widget does not write saved songs", SavedStore(folder: folder, defaults: defaults)[key]?.trackId, mine[key]?.trackId)
+
+    let (old, new) = (freshDefaults(), freshDefaults())
+    let place = work.appending(path: "shared", directoryHint: .isDirectory)
+    old.set("serif", forKey: "verse.font")
+    Container.bringOver(from: old, folder, to: new, place)
+    check("songs and settings move to where widgets can read them", SavedStore(folder: place, defaults: new)[key]?.lines == ["First"] && Prefs(defaults: new).font == .serif)
+    new.set("mono", forKey: "verse.font")
+    Container.bringOver(from: old, folder, to: new, place)
+    check("and only once", Prefs(defaults: new).font == .mono)
+}

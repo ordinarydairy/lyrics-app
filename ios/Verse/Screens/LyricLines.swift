@@ -43,12 +43,6 @@ struct WordFlow: Layout {
     }
 }
 
-extension LyricAlign {
-    var text: TextAlignment { self == .start ? .leading : self == .center ? .center : .trailing }
-    var frame: Alignment { self == .start ? .leading : self == .center ? .center : .trailing }
-    var stack: HorizontalAlignment { self == .start ? .leading : self == .center ? .center : .trailing }
-}
-
 /// One lyric line with its translation.
 struct LyricRow: View {
     let row: DisplayLine
@@ -71,7 +65,7 @@ struct LyricRow: View {
             original
                 .font(font.font(originalSize))
                 .frame(maxWidth: .infinity, alignment: align.frame)
-                .environment(\.layoutDirection, Self.direction(row.line.original))
+                .environment(\.layoutDirection, readingDirection(row.line.original))
             if showsTranslation, !row.isInstrumental, let translation = row.line.translation {
                 Text(translation)
                     .font(font.font(translationSize))
@@ -79,7 +73,7 @@ struct LyricRow: View {
                     .multilineTextAlignment(align.text)
                     .lineSpacing(2)
                     .frame(maxWidth: .infinity, alignment: align.frame)
-                    .environment(\.layoutDirection, Self.direction(translation))
+                    .environment(\.layoutDirection, readingDirection(translation))
             }
         }
         .opacity(1 - Double(min(away, 9)) * 0.055)
@@ -109,13 +103,5 @@ struct LyricRow: View {
                     .animation(reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.92), value: isSung)
             }
         }
-    }
-
-    /// Arabic and Hebrew lines run from right to left, whatever language the phone is in.
-    static func direction(_ text: String) -> LayoutDirection {
-        for scalar in text.unicodeScalars where scalar.properties.isAlphabetic {
-            return (0x0590...0x08ff).contains(scalar.value) || (0xfb1d...0xfefc).contains(scalar.value) ? .rightToLeft : .leftToRight
-        }
-        return .leftToRight
     }
 }

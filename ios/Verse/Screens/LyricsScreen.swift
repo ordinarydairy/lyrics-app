@@ -26,6 +26,7 @@ struct LyricsScreen: View {
             .tint(Color(theme.ink))
             .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: theme)
             .task(id: app.coverUrl) { await app.loadCover() }
+            .task(id: app.soundKey) { await app.loadSound() }
             .onChange(of: player.editing) { _, editing in
                 isFollowing = !editing
                 if !editing { pastes = false }
@@ -241,10 +242,10 @@ private struct StartView: View {
     private var message: (String, String) {
         if let error = player.error { return (player.live?.title ?? "No lyrics", error) }
         if !app.spotify.isConnected {
-            return ("Play along", "Log in to Spotify to follow the song it is playing, or find a song and read it here.")
+            return ("Play along", "Log in to Spotify to follow the song it is playing.")
         }
         if let problem = player.playbackError { return ("Spotify", problem) }
-        return ("No song in Spotify", "Play a song in Spotify to see its lyrics, or find one here.")
+        return ("No song in Spotify", "Play a song in Spotify to see its lyrics.")
     }
 
     @ViewBuilder private var actions: some View {
@@ -259,7 +260,6 @@ private struct StartView: View {
             } else {
                 Button("Log in to Spotify") { app.logIn() }.buttonStyle(PillStyle(theme: app.theme, isMain: true))
             }
-            Button("Find a song") { app.sheet = .search }.buttonStyle(PillStyle(theme: app.theme))
             if !app.store.summaries.isEmpty {
                 Button("Browse saved songs") { app.sheet = .saved }.buttonStyle(PillStyle(theme: app.theme))
             }

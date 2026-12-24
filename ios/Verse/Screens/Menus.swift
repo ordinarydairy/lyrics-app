@@ -61,9 +61,6 @@ struct OptionsMenu: View {
             if player.opened != nil, player.now != nil {
                 Section { Button("Follow Spotify") { dismiss(); player.followSpotify() } }
             }
-            if player.live == nil {
-                Section { Button("Find a song") { app.sheet = .search } }
-            }
             Section {
                 HStack {
                     Button("Earlier") { player.changeOffset(player.offsetMs - 100) }
@@ -258,7 +255,7 @@ struct SettingsMenu: View {
                 }
                 Toggle("Background visualizer", isOn: $prefs.visualizer)
             } header: { Text("Display") } footer: {
-                Text("The visualizer moves with the words of the song. iOS does not let Verse hear the music.")
+                Text("The visualizer plays a sample of the song from Apple Music in time with its beat. iOS does not let Verse hear Spotify.")
             }
             Section {
                 SecureField("Gemini API key", text: $geminiKey)

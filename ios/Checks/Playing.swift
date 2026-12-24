@@ -11,6 +11,9 @@ final class PretendSpotify: @unchecked Sendable {
     var expired = false
     var refuseRefresh = false
     var lastForm = ""
+    var queue: [String] = []
+    /// The only login that is taken, when set.
+    var wanted: String?
     private let lock = NSLock()
 
     func answer(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -29,6 +32,10 @@ final class PretendSpotify: @unchecked Sendable {
             }
             log.append("\(request.httpMethod!) \(url.path())\(url.query().map { "?" + $0 } ?? "") \(request.value(forHTTPHeaderField: "Authorization") ?? "")")
             if expired { return reply(401) }
+            if let wanted, request.value(forHTTPHeaderField: "Authorization") != wanted { return reply(401) }
+            if url.path().hasSuffix("/queue") {
+                return reply(200, ["queue": queue.map { ["uri": "spotify:track:\($0)", "name": $0, "artists": [["name": "Mira"]], "duration_ms": 60000] as [String: Any] }])
+            }
             if status != 200 { return reply(status, body) }
             if request.httpMethod == "GET" { return now.map { reply(200, $0) } ?? reply(204) }
             if url.path().hasSuffix("/pause") { now?["is_playing"] = false }
@@ -96,6 +103,7 @@ func memorySecrets() -> Secrets {
     (server.status, server.body) = (403, ["error": ["reason": "PREMIUM_REQUIRED"]])
     same("a free account is said so", await problem { try await spotify.run(.play) }, .premium)
     (server.status, server.expired, server.refuseRefresh) = (200, true, true)
+    spotify.renewalWait = .milliseconds(5)
     same("a sign-in that was taken back asks for a new one", await problem { _ = try await spotify.now() }, .signedOut)
     check("and forgets the old one", !spotify.isConnected && secrets.read("spotify.tokens") == nil)
 }
@@ -272,23 +280,15 @@ private final class PretendLibrary: @unchecked Sendable {
     check("lyrics stay when Spotify closes", p.song != nil && p.isLocal && !p.playing)
 
     libraries.online = false
-    let hit = TrackHit(id: "9", source: "netease", title: "Gone", artist: "Mira", album: "")
-    p.open(hit)
+    server.play("Gone")
+    _ = await p.poll()
     await settle(p)
-    check("a song that cannot be loaded says so", p.error == "Lyrics could not be loaded for this song." && !p.loading)
+    check("a song that cannot be loaded says so", p.error == "Lyrics could not be loaded for the song in Spotify." && !p.loading)
     libraries.online = true
     p.reload()
     await settle(p)
     check("reload tries again", p.error == nil && p.song != nil)
     p.watch(false)
-}
-
-func runVisualizer() {
-    let beats = Visualizer.beats(lamp().lines)
-    same("the visualizer moves with words, and with a line that has none", beats, [1000, 1400, 3000, 5000])
-    let sung = Visualizer.heights(at: 1100, beats: beats), quiet = Visualizer.heights(at: 30000, beats: beats)
-    check("bars rise on a word and rest without one", sung.max()! > 0.5 && quiet.max()! < 0.2, "\(sung.max()!) \(quiet.max()!)")
-    check("and never leave their space", (0..<8000).allSatisfy { Visualizer.heights(at: $0, beats: Array(0..<8000)).allSatisfy { 0.04...1 ~= $0 } || $0 > 200 })
 }
 
 func runEngine() async throws {

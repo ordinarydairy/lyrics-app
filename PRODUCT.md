@@ -56,7 +56,8 @@ Used while a song plays in Spotify. On this Mac, Verse connects to the local Spo
 - Sample songs remain original text written for this app.
 - On this Mac, playback control talks to Spotify through the local app: play, pause, seek, previous, next, and the current playhead. Album art comes from Spotify.
 - On iPhone, playback control uses Spotify's Web API. The listener only logs in: in the Spotify app when it is installed, or on Spotify's login page when it is not. The login stays in the phone's keychain.
-- On iPhone, a song can be found by name and read without Spotify. The background visualizer follows the times of the words, because iOS does not let an app hear another app.
+- On iPhone, songs come from Spotify or from the saved ones; there is no song search. iOS does not let an app hear another app, so the background visualizer shows the song's half-minute sample from Apple Music, repeated in time with the beat.
+- On iPhone, Home Screen widgets in three sizes show the line being sung and its translation while a song plays in Spotify, in the font, alignment and colors from Settings. They plan ahead for the queue, and have a button that catches up after a skip or a pause.
 - Open: App Store packaging, account sync.
 
 ## Brand Commitments

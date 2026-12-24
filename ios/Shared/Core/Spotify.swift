@@ -43,6 +43,8 @@ final class Spotify {
 
     @ObservationIgnored private var tokens: Session?
     @ObservationIgnored private var renewing: Task<String, Error>?
+    /// A widget uses the login of the app and never ends it.
+    @ObservationIgnored private let isGuest: Bool
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let secrets: Secrets
     @ObservationIgnored private let send: Transport
@@ -53,14 +55,15 @@ final class Spotify {
         var expires: Date
     }
 
-    init(defaults: UserDefaults = .standard, secrets: Secrets = .keychain, transport: @escaping Transport = Spotify.network) {
+    @ObservationIgnored var renewalWait: Duration = .milliseconds(500)
+
+    init(defaults: UserDefaults = Container.defaults, secrets: Secrets = .keychain, isGuest: Bool = false, transport: @escaping Transport = Spotify.network) {
+        self.isGuest = isGuest
         self.defaults = defaults
         self.secrets = secrets
         send = transport
         // iOS keeps the keychain when an app is deleted. After a new install, the listener starts logged out.
-        if defaults.bool(forKey: Self.connectedName), let saved = secrets.read(Self.tokenName) {
-            tokens = try? JSONDecoder().decode(Session.self, from: Data(saved.utf8))
-        }
+        if defaults.bool(forKey: Self.connectedName) { tokens = kept }
         isConnected = tokens != nil
     }
 
@@ -79,6 +82,10 @@ final class Spotify {
     func connect(_ session: Session) {
         keep(session)
         defaults.set(true, forKey: Self.connectedName)
+    }
+
+    private var kept: Session? {
+        secrets.read(Self.tokenName).flatMap { try? JSONDecoder().decode(Session.self, from: Data($0.utf8)) }
     }
 
     private func keep(_ session: Session) {
@@ -120,7 +127,13 @@ final class Spotify {
 
     /// Spotify swaps the refresh token each time it is used, so two requests must never renew at once.
     private func access(renew: Bool = false) async throws -> String {
-        guard let tokens else { throw Problem.signedOut }
+        guard var tokens else { throw Problem.signedOut }
+        // The app and its widgets share one login. The other one may have renewed it.
+        if renew || tokens.expires <= .now + 60, let kept, kept.access != tokens.access, kept.expires > tokens.expires {
+            self.tokens = kept
+            tokens = kept
+            if kept.expires > .now + 60 { return kept.access }
+        }
         if !renew, tokens.expires > .now + 60 { return tokens.access }
         if let renewing { return try await renewing.value }
         let task = Task { try await token(["grant_type": "refresh_token", "refresh_token": tokens.refresh]) }
@@ -129,7 +142,15 @@ final class Spotify {
         do {
             return try await task.value
         } catch Problem.signedOut {
-            disconnect()
+            // When both renew at the same moment, Spotify only answers the first. Its new login is on its way.
+            for _ in 0..<4 {
+                if let kept, kept.refresh != tokens.refresh {
+                    self.tokens = kept
+                    return kept.access
+                }
+                try await Task.sleep(for: renewalWait)
+            }
+            if !isGuest { disconnect() }
             throw Problem.signedOut
         }
     }
@@ -162,6 +183,27 @@ final class Spotify {
         guard let item = state.item, state.currently_playing_type != "episode" else { return nil }
         // The answer was true about half the round trip ago.
         let late = state.is_playing ? Date.now.timeIntervalSince(asked) / 2 : 0
+        return song(item, playing: state.is_playing, at: (state.progress_ms ?? 0) / 1000 + late)
+    }
+
+    private struct Queue: Decodable { var queue: [Maybe]
+        /// Podcasts have another shape, and must not hide the songs around them.
+        struct Maybe: Decodable {
+            var item: State.Item?
+            init(from decoder: Decoder) throws { item = try? State.Item(from: decoder) }
+        }
+    }
+
+    /// The songs that play next.
+    func queue() async throws -> [NowPlaying] {
+        let (data, _) = try await call("GET", "/v1/me/player/queue")
+        guard let found = try? JSONDecoder().decode(Queue.self, from: data) else { throw Problem.failed }
+        // Stops at the first thing that is not a song, because what follows it would come too early.
+        return found.queue.prefix { $0.item?.uri.hasPrefix("spotify:track:") == true && $0.item?.duration_ms != nil }
+            .compactMap { $0.item.map { song($0, playing: true, at: 0) } }
+    }
+
+    private func song(_ item: State.Item, playing: Bool, at secs: Double) -> NowPlaying {
         let pictures = (item.album?.images ?? []).sorted { ($0.width ?? 0) < ($1.width ?? 0) }
         return NowPlaying(
             trackId: item.uri,
@@ -170,8 +212,8 @@ final class Spotify {
             album: item.album?.name ?? "",
             durationSecs: item.duration_ms.map { $0 / 1000 },
             coverUrl: (pictures.first { ($0.width ?? 0) >= 300 } ?? pictures.last)?.url,
-            playing: state.is_playing,
-            positionSecs: (state.progress_ms ?? 0) / 1000 + late
+            playing: playing,
+            positionSecs: secs
         )
     }
 
@@ -202,7 +244,7 @@ final class Spotify {
             case 200..<300: return (data, response)
             case 401 where !renewed: renewed = true
             case 401:
-                disconnect()
+                if !isGuest { disconnect() }
                 throw Problem.signedOut
             case 404: throw Problem.noDevice
             case 429: throw Problem.busy(seconds: Double(response.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 5)

@@ -8,17 +8,61 @@
 
 /* Begin PBXBuildFile section */
 		5E0000000000000000000082 /* SpotifyiOS in Frameworks */ = {isa = PBXBuildFile; productRef = 5E0000000000000000000081 /* SpotifyiOS */; };
+		5E0000000000000000000083 /* VerseWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E0000000000000000000005 /* VerseWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5E0000000000000000000090 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5E0000000000000000000041 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E0000000000000000000043;
+			remoteInfo = Engine;
+		};
+		5E0000000000000000000091 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5E0000000000000000000041 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E0000000000000000000043;
+			remoteInfo = Engine;
+		};
+		5E0000000000000000000092 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5E0000000000000000000041 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5E0000000000000000000042;
+			remoteInfo = VerseWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		5E0000000000000000000056 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5E0000000000000000000083 /* VerseWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		5E0000000000000000000001 /* Verse.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Verse.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E0000000000000000000002 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		5E0000000000000000000003 /* build-engine.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "build-engine.sh"; sourceTree = "<group>"; };
 		5E0000000000000000000004 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		5E0000000000000000000005 /* VerseWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VerseWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E0000000000000000000006 /* Widget-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Widget-Info.plist"; sourceTree = "<group>"; };
+		5E0000000000000000000007 /* Verse.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Verse.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		5E0000000000000000000010 /* Verse */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Verse; sourceTree = "<group>"; };
+		5E0000000000000000000011 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		5E0000000000000000000012 /* Widget */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Widget; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -30,6 +74,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0000000000000000000021 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -37,7 +88,11 @@
 			isa = PBXGroup;
 			children = (
 				5E0000000000000000000010 /* Verse */,
+				5E0000000000000000000012 /* Widget */,
+				5E0000000000000000000011 /* Shared */,
 				5E0000000000000000000002 /* Info.plist */,
+				5E0000000000000000000006 /* Widget-Info.plist */,
+				5E0000000000000000000007 /* Verse.entitlements */,
 				5E0000000000000000000003 /* build-engine.sh */,
 				5E0000000000000000000004 /* README.md */,
 				5E0000000000000000000031 /* Products */,
@@ -48,28 +103,46 @@
 			isa = PBXGroup;
 			children = (
 				5E0000000000000000000001 /* Verse.app */,
+				5E0000000000000000000005 /* VerseWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
+/* Begin PBXAggregateTarget section */
+		5E0000000000000000000043 /* Engine */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = 5E0000000000000000000063 /* Build configuration list for PBXAggregateTarget "Engine" */;
+			buildPhases = (
+				5E0000000000000000000050 /* Build the lyric engine */,
+			);
+			dependencies = (
+			);
+			name = Engine;
+			productName = Engine;
+		};
+/* End PBXAggregateTarget section */
+
 /* Begin PBXNativeTarget section */
 		5E0000000000000000000040 /* Verse */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 5E0000000000000000000060 /* Build configuration list for PBXNativeTarget "Verse" */;
 			buildPhases = (
-				5E0000000000000000000050 /* Build the lyric engine */,
 				5E0000000000000000000051 /* Sources */,
 				5E0000000000000000000020 /* Frameworks */,
 				5E0000000000000000000052 /* Resources */,
+				5E0000000000000000000056 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5E0000000000000000000093 /* PBXTargetDependency */,
+				5E0000000000000000000095 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5E0000000000000000000010 /* Verse */,
+				5E0000000000000000000011 /* Shared */,
 			);
 			name = Verse;
 			packageProductDependencies = (
@@ -78,6 +151,28 @@
 			productName = Verse;
 			productReference = 5E0000000000000000000001 /* Verse.app */;
 			productType = "com.apple.product-type.application";
+		};
+		5E0000000000000000000042 /* VerseWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5E0000000000000000000062 /* Build configuration list for PBXNativeTarget "VerseWidget" */;
+			buildPhases = (
+				5E0000000000000000000053 /* Sources */,
+				5E0000000000000000000021 /* Frameworks */,
+				5E0000000000000000000054 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				5E0000000000000000000094 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				5E0000000000000000000011 /* Shared */,
+				5E0000000000000000000012 /* Widget */,
+			);
+			name = VerseWidget;
+			productName = VerseWidget;
+			productReference = 5E0000000000000000000005 /* VerseWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -90,6 +185,12 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					5E0000000000000000000040 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					5E0000000000000000000042 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					5E0000000000000000000043 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -112,12 +213,21 @@
 			projectRoot = "";
 			targets = (
 				5E0000000000000000000040 /* Verse */,
+				5E0000000000000000000042 /* VerseWidget */,
+				5E0000000000000000000043 /* Engine */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		5E0000000000000000000052 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E0000000000000000000054 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -157,7 +267,32 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E0000000000000000000053 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		5E0000000000000000000093 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E0000000000000000000043;
+			targetProxy = 5E0000000000000000000090 /* PBXContainerItemProxy */;
+		};
+		5E0000000000000000000094 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E0000000000000000000043;
+			targetProxy = 5E0000000000000000000091 /* PBXContainerItemProxy */;
+		};
+		5E0000000000000000000095 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5E0000000000000000000042;
+			targetProxy = 5E0000000000000000000092 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		5E0000000000000000000070 /* Debug */ = {
@@ -173,6 +308,7 @@
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
+				VERSE_ID = com.ordinarydairy.verse;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 			};
@@ -188,6 +324,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				SDKROOT = iphoneos;
+				VERSE_ID = com.ordinarydairy.verse;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				VALIDATE_PRODUCT = YES;
 			};
@@ -197,6 +334,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verse.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
@@ -215,11 +353,11 @@
 					"$(inherited)",
 					"-lverse_core",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ordinarydairy.verse;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VERSE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
-				SWIFT_OBJC_BRIDGING_HEADER = Verse/VerseEngine.h;
+				SWIFT_OBJC_BRIDGING_HEADER = Shared/VerseEngine.h;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
@@ -229,6 +367,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Verse.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
@@ -247,13 +386,99 @@
 					"$(inherited)",
 					"-lverse_core",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.ordinarydairy.verse;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VERSE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
-				SWIFT_OBJC_BRIDGING_HEADER = Verse/VerseEngine.h;
+				SWIFT_OBJC_BRIDGING_HEADER = Shared/VerseEngine.h;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		5E0000000000000000000074 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Verse.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Widget-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lverse_core",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VERSE_ID).widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = Shared/VerseEngine.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		5E0000000000000000000075 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Verse.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Widget-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(BUILT_PRODUCTS_DIR)",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lverse_core",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VERSE_ID).widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = Shared/VerseEngine.h;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		5E0000000000000000000076 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+			};
+			name = Debug;
+		};
+		5E0000000000000000000077 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 			};
 			name = Release;
 		};
@@ -274,6 +499,24 @@
 			buildConfigurations = (
 				5E0000000000000000000070 /* Debug */,
 				5E0000000000000000000071 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5E0000000000000000000062 /* Build configuration list for PBXNativeTarget "VerseWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E0000000000000000000074 /* Debug */,
+				5E0000000000000000000075 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5E0000000000000000000063 /* Build configuration list for PBXAggregateTarget "Engine" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E0000000000000000000076 /* Debug */,
+				5E0000000000000000000077 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

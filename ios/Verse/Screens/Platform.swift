@@ -1,5 +1,5 @@
-import CoreText
 import SwiftUI
+import WidgetKit
 #if os(iOS)
 import UIKit
 #else
@@ -14,6 +14,9 @@ enum Platform {
         UIApplication.shared.isIdleTimerDisabled = on
         #endif
     }
+
+    /// Has the widgets read Spotify and the settings again.
+    static func refreshWidgets() { WidgetCenter.shared.reloadAllTimelines() }
 
     @MainActor static func copy(_ text: String) {
         #if os(iOS)
@@ -82,32 +85,7 @@ extension ToolbarItemPlacement {
     }
 }
 
-extension Color {
-    init(_ rgb: RGB) { self.init(.sRGB, red: rgb.r / 255, green: rgb.g / 255, blue: rgb.b / 255) }
-}
-
 extension Theme {
     /// Behind text that is being typed. Light covers get a paler field, since the card color is too heavy in a long list.
     var field: Color { isDark ? Color(card) : .white.opacity(0.6) }
-}
-
-extension LyricFont {
-    private static let weightAxis = 0x7767_6874 // "wght"
-
-    /// The font at a size the caller has already scaled for the listener's text size.
-    func font(_ size: CGFloat, weight: Int = 400) -> Font {
-        let named: Font.Weight = weight >= 600 ? .semibold : weight >= 500 ? .medium : .regular
-        switch self {
-        case .newyork: return .system(size: size, weight: named, design: .serif)
-        case .sfrounded: return .system(size: size, weight: named, design: .rounded)
-        case .sans, .serif, .rounded, .mono:
-            // One file holds every weight, and some of them start at the thinnest.
-            let descriptor = CTFontDescriptorCreateWithAttributes([
-                kCTFontFamilyNameAttribute: file! as CFString,
-                kCTFontVariationAttribute: [Self.weightAxis: weight],
-            ] as CFDictionary)
-            return Font(CTFontCreateWithFontDescriptor(descriptor, size, nil))
-        default: return .custom(file!, fixedSize: size)
-        }
-    }
 }

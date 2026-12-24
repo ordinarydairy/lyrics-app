@@ -11,12 +11,15 @@ final class SavedStore {
     @ObservationIgnored private var songs: [String: SavedSong] = [:]
     @ObservationIgnored private let folder: URL
     @ObservationIgnored let defaults: UserDefaults
+    /// The widgets look songs up while the app may be saving them, so their changes stay in memory.
+    @ObservationIgnored private let isReadOnly: Bool
 
     private static let overridePrefix = "verse.savedOverride."
     private static let library = "library"
 
-    init(folder: URL? = nil, defaults: UserDefaults = .standard) {
-        self.folder = folder ?? URL.applicationSupportDirectory.appending(path: "Saved songs", directoryHint: .isDirectory)
+    init(folder: URL? = nil, defaults: UserDefaults = Container.defaults, isReadOnly: Bool = false) {
+        self.isReadOnly = isReadOnly
+        self.folder = folder ?? Container.songs
         self.defaults = defaults
         try? FileManager.default.createDirectory(at: self.folder, withIntermediateDirectories: true)
         let files = (try? FileManager.default.contentsOfDirectory(at: self.folder, includingPropertiesForKeys: nil)) ?? []
@@ -36,7 +39,7 @@ final class SavedStore {
     func write(_ song: SavedSong, for key: String) {
         guard songs[key] != song else { return }
         do {
-            try Coding.encoder.encode(song).write(to: file(key), options: .atomic)
+            if !isReadOnly { try Coding.encoder.encode(song).write(to: file(key), options: .atomic) }
             songs[key] = song
         } catch {
             writeFailed = true

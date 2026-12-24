@@ -12,6 +12,7 @@ struct Secrets: Sendable {
             var query = item(name)
             query[kSecReturnData] = true
             var found: CFTypeRef?
+            query[kSecMatchLimit] = kSecMatchLimitOne
             guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
             return String(data: data, encoding: .utf8)
         },
@@ -21,6 +22,8 @@ struct Secrets: Sendable {
             var query = item(name)
             query[kSecValueData] = Data(value.utf8)
             query[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            // The widgets read the Spotify login too.
+            if let group = Container.group { query[kSecAttrAccessGroup] = group }
             SecItemAdd(query as CFDictionary, nil)
         }
     )

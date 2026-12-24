@@ -22,7 +22,7 @@ final class Prefs {
     var onboarded: Bool { didSet { defaults.set(onboarded, forKey: "verse.onboarded") } }
     var sideBySide: Bool { didSet { defaults.set(sideBySide, forKey: "verse.sideBySide") } }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = Container.defaults) {
         self.defaults = defaults
         font = LyricFont(rawValue: defaults.string(forKey: "verse.font") ?? "") ?? .sans
         align = LyricAlign(rawValue: defaults.string(forKey: "verse.align") ?? "") ?? .start

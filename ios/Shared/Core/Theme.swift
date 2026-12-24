@@ -70,6 +70,16 @@ struct Theme: Equatable {
         action: RGB(hex: 0xf2f2f4), onAction: RGB(hex: 0x111113)
     )
 
+    /// The colors for what the listener picked in Settings.
+    static func chosen(_ appearance: Appearance, cover: Theme, tint: RGB?) -> Theme {
+        let theme: Theme = switch appearance {
+        case .cover: cover
+        case .light: .light
+        case .dark: .dark
+        }
+        return theme.tinted(tint ?? indigo)
+    }
+
     static let indigo = RGB(hex: 0x5856d6)
 
     /// The theme with its accent and visualizer in one color. Text stays readable where the bars pass behind it.

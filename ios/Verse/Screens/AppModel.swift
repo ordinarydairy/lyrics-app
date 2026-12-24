@@ -1,5 +1,4 @@
 import CoreGraphics
-import ImageIO
 import Observation
 import SwiftUI
 
@@ -12,7 +11,7 @@ final class AppModel {
     let player: Player
     let secrets: Secrets
 
-    enum Sheet: String, Identifiable { case settings, options, search, saved
+    enum Sheet: String, Identifiable { case settings, options, saved
         var id: String { rawValue }
     }
     var sheet: Sheet?
@@ -22,23 +21,21 @@ final class AppModel {
     private var coverTheme = Theme.light
     private var coverTint: RGB?
     private var signIn: SpotifySignIn?
+    /// How the song sounds, for the visualizer.
+    private(set) var sound: SongSound?
 
     init(store: SavedStore, prefs: Prefs, spotify: Spotify, player: Player, secrets: Secrets) {
         (self.store, self.prefs, self.spotify, self.player, self.secrets) = (store, prefs, spotify, player, secrets)
     }
 
     convenience init() {
+        Container.bringOver()
         let store = SavedStore(), prefs = Prefs(), spotify = Spotify()
         self.init(store: store, prefs: prefs, spotify: spotify, player: Player(store: store, prefs: prefs, spotify: spotify), secrets: .keychain)
     }
 
     var theme: Theme {
-        let theme: Theme = switch prefs.appearance {
-        case .cover: coverTheme
-        case .light: .light
-        case .dark: .dark
-        }
-        return theme.tinted(coverTint ?? Theme.indigo)
+        .chosen(prefs.appearance, cover: coverTheme, tint: coverTint)
     }
     /// What is chosen or in use in the menus: a color from the cover, or indigo without one.
     var accent: Color { Color(menuAccent) }
@@ -65,6 +62,23 @@ final class AppModel {
         coverTint = image.flatMap(Theme.tint)
     }
 
+    /// The song whose sound the visualizer needs. Changes when its lyrics move, because they show where the beat is.
+    var soundKey: String? {
+        guard prefs.visualizer, let song = player.song else { return nil }
+        return "\(song.source) \(song.id) \(song.title) \(player.offsetMs)"
+    }
+
+    func loadSound() async {
+        let wanted = soundKey
+        guard wanted != nil, let song = player.song else { return sound = nil }
+        let words = song.lines.flatMap { line in (line.words ?? []).isEmpty ? [line.timeMs].compactMap { $0 } : line.words!.map(\.timeMs) }
+            .map { Double($0 + player.offsetMs) / 1000 }
+        sound = nil
+        let found = await SongSamples.shared.sound(title: song.title, artist: song.artist, duration: player.live?.durationSecs ?? song.durationSecs)
+        guard !Task.isCancelled, wanted == soundKey else { return }
+        sound = found?.aligned(to: words)
+    }
+
     // MARK: Spotify
 
     func logIn() {
@@ -76,6 +90,7 @@ final class AppModel {
             case .success(let session):
                 spotify.connect(session)
                 player.watch(true)
+                Platform.refreshWidgets()
             case .failure(let failure): notice = failure.message
             }
         }
@@ -85,6 +100,7 @@ final class AppModel {
     func logOut() {
         spotify.disconnect()
         player.watch(false)
+        Platform.refreshWidgets()
     }
 
     func finishLogIn(_ url: URL) { _ = signIn?.open(url) }
@@ -103,28 +119,5 @@ final class AppModel {
             if let key = player.song?.savedKey { player.savedChanged(key) } else if let live = player.live { player.load(live) }
         }
         return result.note
-    }
-}
-
-/// Album covers, kept while the app runs.
-actor Covers {
-    static let shared = Covers()
-    private final class Box { let image: CGImage; init(_ image: CGImage) { self.image = image } }
-    private let kept = NSCache<NSString, Box>()
-
-    init() { kept.countLimit = 80 }
-
-    func image(_ address: String?) async -> CGImage? {
-        guard let address, !address.isEmpty else { return nil }
-        if let box = kept.object(forKey: address as NSString) { return box.image }
-        // iOS refuses plain http, and every library also serves its covers over https.
-        let secure = address.hasPrefix("http://") ? "https://" + address.dropFirst(7) : address
-        guard let url = URL(string: secure), let (data, _) = try? await URLSession.shared.data(from: url),
-              let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 400,
-              ] as CFDictionary) else { return nil }
-        kept.setObject(Box(image), forKey: address as NSString)
-        return image
     }
 }

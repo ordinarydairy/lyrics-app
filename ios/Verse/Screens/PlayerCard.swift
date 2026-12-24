@@ -55,17 +55,6 @@ struct CoverImage: View {
     }
 }
 
-/// A cover from an address, for lists.
-struct RemoteCover: View {
-    let address: String?
-    let size: CGFloat
-    @State private var image: CGImage?
-
-    var body: some View {
-        CoverImage(image: image, size: size, color: .primary).task(id: address) { image = await Covers.shared.image(address) }
-    }
-}
-
 /// The song in Spotify and its controls.
 struct PlayerCard: View {
     @Environment(AppModel.self) private var app
