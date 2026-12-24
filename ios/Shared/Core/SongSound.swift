@@ -44,6 +44,26 @@ struct SongSound: Codable, Equatable {
         return next
     }
 
+    /// The same, for the words of these lyrics, or their lines when the words have no times.
+    func aligned(to lines: [LyricLine], offsetMs: Int) -> SongSound {
+        var times: [Double] = []
+        for line in lines {
+            let starts: [Int] = line.hasWords ? line.words!.map(\.timeMs) : [line.timeMs].compactMap { $0 }
+            times += starts.map { Double($0 + offsetMs) / 1000 }
+        }
+        return aligned(to: times)
+    }
+
+    /// The bars at the loudest moment of a stretch of the song.
+    func peak(at secs: Double, for length: Double) -> [Double] {
+        var best = heights(at: secs), most = best.reduce(0, +)
+        for step in 1..<max(2, Int(length * 10)) {
+            let next = heights(at: secs + Double(step) / 10), sum = next.reduce(0, +)
+            if sum > most { (best, most) = (next, sum) }
+        }
+        return best
+    }
+
     /// Where in a beat most of the strength is, in seconds, and how clearly.
     static func phase(_ points: [(at: Double, weight: Double)], _ beat: Double) -> (secs: Double, strength: Double) {
         var x = 0.0, y = 0.0

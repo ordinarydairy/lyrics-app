@@ -87,4 +87,8 @@ struct Library: Sendable {
     var sources: @Sendable (LyricsQuery) async throws -> [SourceTiming]
     var search: @Sendable (String) async throws -> [TrackHit]
     var align: @Sendable (AlignRequest) async throws -> AlignReply
+    /// Asks again for lyrics that `lyrics` may have kept.
+    var renew: (@Sendable (LyricsQuery) async throws -> Song)?
+
+    func lyrics(_ query: LyricsQuery, fresh: Bool) async throws -> Song { try await (fresh ? renew ?? lyrics : lyrics)(query) }
 }

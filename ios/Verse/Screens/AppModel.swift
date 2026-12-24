@@ -26,6 +26,7 @@ final class AppModel {
     let phoneSound = PhoneSound()
     /// How the song sounds, for the visualizer.
     private(set) var sound: SongSound?
+    @ObservationIgnored private var soundName: String?
 
     init(store: SavedStore, prefs: Prefs, spotify: Spotify, player: Player, secrets: Secrets) {
         (self.store, self.prefs, self.spotify, self.player, self.secrets) = (store, prefs, spotify, player, secrets)
@@ -36,7 +37,7 @@ final class AppModel {
         Container.bringOver()
         let store = SavedStore(), prefs = Prefs(), spotify = Spotify()
         spotify.share()
-        self.init(store: store, prefs: prefs, spotify: spotify, player: Player(store: store, prefs: prefs, spotify: spotify), secrets: .keychain)
+        self.init(store: store, prefs: prefs, spotify: spotify, player: Player(store: store, prefs: prefs, spotify: spotify, library: KeptLyrics().keeping(Engine.shared)), secrets: .keychain)
     }
 
     var theme: Theme {
@@ -67,21 +68,28 @@ final class AppModel {
         coverTint = image.flatMap(Theme.tint)
     }
 
-    /// The song whose sound the visualizer needs. Changes when its lyrics move, because they show where the beat is.
+    /// The song whose sound the visualizer needs. The one Spotify plays comes before its lyrics do.
+    private var soundSong: (title: String, artist: String, duration: Double?)? {
+        guard prefs.visualizer else { return nil }
+        if isFollowing, let live = player.live { return (live.title, live.artist, live.durationSecs) }
+        return player.song.map { ($0.title, $0.artist, $0.durationSecs) }
+    }
+    /// The lyrics that show where the beat is, once they are those of that song.
+    private var soundLyrics: Song? { player.loading ? nil : player.song }
+
     var soundKey: String? {
-        guard prefs.visualizer, let song = player.song else { return nil }
-        return "\(song.source) \(song.id) \(song.title) \(player.offsetMs)"
+        soundSong.map { "\($0.title) \($0.artist) \(soundLyrics.map { "\($0.source) \($0.id)" } ?? "") \(player.offsetMs)" }
     }
 
     func loadSound() async {
         let wanted = soundKey
-        guard wanted != nil, let song = player.song else { return sound = nil }
-        let words = song.lines.flatMap { line in (line.words ?? []).isEmpty ? [line.timeMs].compactMap { $0 } : line.words!.map(\.timeMs) }
-            .map { Double($0 + player.offsetMs) / 1000 }
-        sound = nil
-        let found = await SongSamples.shared.sound(title: song.title, artist: song.artist, duration: player.live?.durationSecs ?? song.durationSecs)
+        guard let song = soundSong else { return (sound, soundName) = (nil, nil) }
+        let name = "\(song.title) \(song.artist)"
+        // The bars go on while only the lyrics change.
+        if name != soundName { (sound, soundName) = (nil, name) }
+        let found = await SongSamples.shared.sound(title: song.title, artist: song.artist, duration: song.duration)
         guard !Task.isCancelled, wanted == soundKey else { return }
-        sound = found?.aligned(to: words)
+        sound = soundLyrics.flatMap { found?.aligned(to: $0.lines, offsetMs: player.offsetMs) } ?? found
     }
 
     // MARK: Listening

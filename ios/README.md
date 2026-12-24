@@ -37,7 +37,9 @@ Hold a finger on the Home Screen, choose **Edit**, then **Add Widget**, and pick
 
 - iOS refreshes a widget about 40 to 70 times a day and wants its changes drawn ahead. So each refresh reads the song in Spotify and the next three in the queue, and plans every change of line.
 - The widget does not notice when the listener skips, seeks or pauses in Spotify. Pressing its refresh button, or opening and leaving Verse, brings it back in time.
-- Apple advises five minutes between changes. Lines change much faster than that, so iOS may show some late.
+- Apple advises five minutes between changes. Lines change much faster than that, so iOS shows some a second or two late. The lines to come therefore light up by themselves, with a timer that iOS runs on time. The small widget has room for one line, so it changes a little early instead.
+- The bars come from the song's Apple Music sample, like in the app. iOS lets them move every two seconds at most, so they follow how loud the song is and not its beat. They need **Background visualizer** in Settings, and a widget draws none for a song without a sample.
+- A widget waits up to 2.5 seconds for the next songs. Those that take longer come with its next refresh.
 - If the widget keeps asking to log in, open Verse once and leave it. If it says it cannot reach the app, check **Signing & Capabilities**: all three targets need the same App Group, ticked.
 - iOS does not let a widget hide. When nothing plays, it says so.
 
@@ -54,6 +56,10 @@ It moves with the first of these that it can hear:
 4. Slow waves.
 
 The sound is measured and dropped, never recorded or sent. If the broadcast sheet does not list Verse, or says that Verse cannot reach its sound extension, check that all three targets have a team and the same App Group.
+
+## Lyrics that are kept
+
+The app and the widgets keep the lyrics they look up, up to 300 songs, so a song that played before starts with them. Lyrics with word times are kept for 30 days and others for one. **Reload lyrics** in the song's menu always asks the libraries again.
 
 ## Bring saved songs over
 

@@ -23,15 +23,15 @@ extension Player {
             if Lyrics.savedFits(saved.title, saved.artist, next) { store.remember(track: next.trackId, for: saved) }
             show(Lyrics.forLanguage(own, prefs.language))
             loading = false
-            if fresh || !own.wordSynced { await addWordTimes(own, next, query, turn) }
+            if fresh || !own.wordSynced { await addWordTimes(own, next, query, turn, fresh) }
             return
         }
-        var fetched = await fetch(query, saved, next)
+        var fetched = await fetch(query, saved, next, fresh)
         if fetched == nil {
             // Libraries drop a request now and then. Try once more before saying so.
             try? await Task.sleep(for: retryDelay)
             guard turn == loadCount else { return }
-            fetched = await fetch(query, saved, next)
+            fetched = await fetch(query, saved, next, fresh)
         }
         guard turn == loadCount else { return }
         loading = false
@@ -45,12 +45,12 @@ extension Player {
         showFetched(fetched, saved, next)
     }
 
-    private func fetch(_ query: LyricsQuery, _ saved: SavedSong?, _ next: NowPlaying) async -> Song? {
+    private func fetch(_ query: LyricsQuery, _ saved: SavedSong?, _ next: NowPlaying, _ fresh: Bool) async -> Song? {
         if saved?.source == "upload", let own = saved?.song(now: .init(next)) { return own }
-        if let found = try? await library.lyrics(query) { return found }
+        if let found = try? await library.lyrics(query, fresh: fresh) { return found }
         guard let saved, let source = saved.source, let id = saved.id else { return nil }
         let found: Song?
-        if source != "upload", let song = try? await library.lyrics(.init(source: source, id: id)) {
+        if source != "upload", let song = try? await library.lyrics(.init(source: source, id: id), fresh: fresh) {
             found = song
         } else {
             found = saved.trackId == next.trackId || Lyrics.savedFits(saved.title, saved.artist, next) ? saved.song(now: .init(next)) : nil
@@ -77,8 +77,8 @@ extension Player {
     }
 
     /// Looks for word times that fit saved lines. The saved lyrics are on screen already and keep their line times.
-    private func addWordTimes(_ own: Song, _ next: NowPlaying, _ query: LyricsQuery, _ turn: Int) async {
-        guard let key = own.savedKey, var fetched = try? await library.lyrics(query) else { return }
+    private func addWordTimes(_ own: Song, _ next: NowPlaying, _ query: LyricsQuery, _ turn: Int, _ fresh: Bool) async {
+        guard let key = own.savedKey, var fetched = try? await library.lyrics(query, fresh: fresh) else { return }
         let fits = Lyrics.savedFits(own.title, own.artist, next)
         fetched.durationSecs = fits ? next.durationSecs : nil
         fetched.album = fits ? next.album : ""

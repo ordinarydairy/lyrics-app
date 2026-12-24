@@ -14,6 +14,14 @@ enum Container {
         return (base ?? .applicationSupportDirectory).appending(path: "Saved songs", directoryHint: .isDirectory)
     }()
 
+    /// For what can be fetched again.
+    static let caches: URL = group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0)?.appending(path: "Library/Caches") } ?? .cachesDirectory
+
+    /// A short name for a file. FNV-1a, since Swift's own hash is different each time a program starts.
+    static func fileName(_ name: String) -> String {
+        String(name.utf8.reduce(0xcbf2_9ce4_8422_2325 as UInt64) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }, radix: 16)
+    }
+
     /// Moves what the app kept for itself, before it had widgets, to where the widgets can read it.
     static func bringOver() {
         guard group != nil else { return }

@@ -15,7 +15,7 @@ actor SongSamples {
 
     private var kept: [String: SongSound] = [:]
     private var missing: Set<String> = []
-    private let folder = URL.cachesDirectory.appending(path: "Song sounds", directoryHint: .isDirectory)
+    private let folder = Container.caches.appending(path: "Song sounds", directoryHint: .isDirectory)
 
     /// How a song sounds, or nil when Apple Music does not have it.
     func sound(title: String, artist: String, duration: Double?) async -> SongSound? {
@@ -23,7 +23,7 @@ actor SongSamples {
         let name = "\(title)\n\(artist)\n\(Int(duration))"
         if let sound = kept[name] { return sound }
         if missing.contains(name) { return nil }
-        let file = folder.appending(path: Self.fileName(name))
+        let file = folder.appending(path: Container.fileName(name))
         if let data = try? Data(contentsOf: file), let sound = try? PropertyListDecoder().decode(SongSound.self, from: data) {
             kept[name] = sound
             return sound
@@ -46,11 +46,6 @@ actor SongSamples {
         } catch {
             return nil
         }
-    }
-
-    private static func fileName(_ name: String) -> String {
-        // FNV-1a, since Swift's own hash is different each time the app starts.
-        String(name.utf8.reduce(0xcbf2_9ce4_8422_2325 as UInt64) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }, radix: 16)
     }
 
     private func sample(_ title: String, _ artist: String, _ duration: Double) async throws -> String? {

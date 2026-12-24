@@ -144,6 +144,11 @@ func runVisualizer() {
     same("another song of that length is not taken", best([track("Rain", "Someone", 200)]), nil)
 }
 
+private actor Tally {
+    private(set) var count = 0
+    func add() { count += 1 }
+}
+
 @MainActor func runWidgets() async throws {
     let start = Date(timeIntervalSince1970: 1000)
     func song(_ title: String, offset: Int = 0) -> WidgetSong {
@@ -163,18 +168,59 @@ func runVisualizer() {
     let long = WidgetPlan.playing((0..<90).map { song("\($0)") }, position: 2, now: start)
     check("a long queue is cut, not dropped", long.moments.count == WidgetPlan.most && long.next! >= long.moments.last!.date)
 
+    // Bars change every two seconds, but never within two seconds of the next line.
+    let drums = SoundReader.measure(drum(120, first: 0.1))!
+    var loud = song("A")
+    loud.sound = drums
+    let barred = WidgetPlan.playing([loud], position: 0, now: start)
+    same("bars move while a line lasts", Array(told(barred).prefix(8)), ["0.0 A -", "1.0 A 0", "3.0 A 1", "5.0 A 2", "7.0 A 2", "9.0 A 2", "11.0 A 2", "13.0 A 2"])
+    check("and leave room before the next one", zip(barred.moments, barred.moments.dropFirst()).allSatisfy { $1.date.timeIntervalSince($0.date) >= 1 } && barred.next == start + 61)
+    check("every moment of a song has bars", barred.moments.dropLast().allSatisfy { $0.bars?.count == SongSound.bands && $0.start == start } && barred.moments.last!.bars == nil)
+    let many = WidgetPlan.playing((0..<40).map { _ in loud }, position: 0, now: start)
+    check("bars do not take the place of lines", many.moments.count == WidgetPlan.mostWithBars && Set(told(many)).count == many.moments.count && told(many).contains { $0.hasPrefix("2345.0 ") }, "\(many.moments.count)")
+    let shifted = song("B", offset: 500)
+    same("a line lights up when it is sung", shifted.start(of: shifted.rows[1]), 3.5)
+
+    let kept = KeptLyrics(folder: work.appending(path: "lyrics", directoryHint: .isDirectory), most: 3), asked = Tally()
+    let source = Library(lyrics: { query in
+        await asked.add()
+        let isTimed = query.title != "Plain"
+        return Song(id: "1", source: "qq", title: query.title!, artist: "", album: "", translationKind: "none", synced: true, wordSynced: isTimed, lines: query.title == "Empty" ? [] : [LyricLine(timeMs: 1, original: "a")], sample: false)
+    }, sources: { _ in [] }, search: { _ in [] }, align: { _ in throw Failure("no") })
+    let keeping = kept.keeping(source)
+    _ = try await keeping.lyrics(.init(title: "Lamp"))
+    let again = try await kept.keeping(source).lyrics(.init(title: "Lamp"))
+    var tally = await asked.count
+    check("a song that played before has its lyrics at once", tally == 1 && again.title == "Lamp")
+    _ = try await keeping.lyrics(.init(title: "Lamp"), fresh: true)
+    tally = await asked.count
+    same("reloading asks the libraries again", tally, 2)
+    for title in ["Plain", "Empty"] { _ = try await keeping.lyrics(.init(title: title)) }
+    check("a song without lyrics is looked up again", kept.read(.init(title: "Empty")) == nil && kept.read(.init(title: "Plain")) != nil)
+    var stale = kept
+    stale.ageWithoutWords = -1
+    check("lyrics without word times are kept shorter", stale.read(.init(title: "Plain")) == nil && stale.read(.init(title: "Lamp")) != nil)
+    stale.age = -1
+    check("and none for good", stale.read(.init(title: "Lamp")) == nil)
+    for title in ["A", "B", "C", "D"] { _ = try await keeping.lyrics(.init(title: title)) }
+    same("only the latest lyrics are kept", try FileManager.default.contentsOfDirectory(atPath: kept.folder.path).count, 3)
+
     let server = PretendSpotify(), secrets = memorySecrets(), store = freshStore()
     let spotify = try await connected(server, secrets, store.defaults)
     let library = Library(
         lyrics: { query in
             guard query.title != "None" else { throw Failure("none") }
+            if query.title == "Slow" { try await Task.sleep(for: .seconds(20)) }
             return Song(id: query.title!, source: "qq", title: query.title!, artist: "Mira", album: "", translationKind: "none", synced: true, wordSynced: false,
                         lines: [LyricLine(timeMs: 1000, original: query.title!)], sample: false)
         },
         sources: { _ in [] }, search: { _ in [] }, align: { _ in throw Failure("no") }
     )
-    func widget(_ spotify: Spotify) -> WidgetLyrics {
-        WidgetLyrics(store: store, prefs: Prefs(defaults: store.defaults), spotify: spotify, library: library, cover: { _ in nil }, patience: 2)
+    func widget(_ spotify: Spotify, grace: Double = 3) -> WidgetLyrics {
+        WidgetLyrics(store: store, prefs: Prefs(defaults: store.defaults), spotify: spotify, library: library, cover: { _ in nil }, patience: 2, grace: grace, sound: { song, _ in
+            if song.title == "Dusk" { try? await Task.sleep(for: .seconds(20)) }
+            return drums
+        })
     }
     func contents(_ plan: WidgetPlan) -> [String] {
         var out: [String] = []
@@ -192,6 +238,14 @@ func runVisualizer() {
     server.queue = ["Dusk", "None"]
     let playing = await widget(spotify).plan()
     same("it shows the song and the ones after it", contents(playing), ["Lamp 2", "Dusk 2", "None 0", "Waiting for Spotify"])
+    let sounds = playing.moments.compactMap { moment -> String? in
+        if case .song(let song, _, _) = moment.content { return "\(song.title) \(moment.bars != nil)" } else { return nil }
+    }
+    check("the song that plays has bars", sounds.contains("Lamp true"), "\(Set(sounds))")
+    server.queue = ["Slow", "Lamp"]
+    let begun = Date.now, hurried = await widget(spotify, grace: 0.4).plan()
+    same("a song that takes long does not hold up the one that plays", contents(hurried), ["Lamp 2", "Waiting for Spotify"])
+    check("so the widget starts soon", Date.now.timeIntervalSince(begun) < 1.5, "\(Date.now.timeIntervalSince(begun))")
     server.play("Lamp", at: 2, playing: false)
     let paused = await widget(spotify).plan()
     same("a paused song stands still", contents(paused), ["Lamp 2 paused"])

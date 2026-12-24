@@ -17,7 +17,7 @@ struct LyricsScreen: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
             .background {
                 LinearGradient(colors: [Color(theme.from), Color(theme.to)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-                if app.prefs.visualizer, player.song != nil, !player.editing {
+                if app.prefs.visualizer, player.song != nil || player.live != nil, !player.editing {
                     // The bars stand on the player card, or on the edge of the screen without it.
                     VisualizerView(base: player.live == nil ? 0 : 208).ignoresSafeArea()
                 }
