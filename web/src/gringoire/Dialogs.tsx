@@ -19,11 +19,18 @@ export async function api<T>(path: string, params: Record<string, string | numbe
   return res.json() as Promise<T>;
 }
 
-const about = (song: { title: string; artist: string; duration_secs: number | null }) => ({
+type Asked = { title: string; artist: string; album: string; duration_secs: number | null };
+
+/** What the lyric lookup needs to settle which song and which recording this is. */
+export const about = (song: Asked) => ({
   title: song.title,
   artist: song.artist,
+  album: song.album,
   duration: song.duration_secs,
 });
+
+/** Lets Verse compare every source and prefer word timing among those that fit the song. */
+const BEST = "auto";
 
 export const timingName = (row: { synced: boolean; word_synced: boolean }) =>
   row.word_synced ? "Word timing" : row.synced ? "Line timing" : "No timing";
@@ -32,18 +39,22 @@ function describe(song: Song) {
   const translated = song.lines.some((line) => line.translation);
   const count = `${song.lines.length} lines`;
   const timed = song.lines.filter((line) => fitWords(line.original, line.words)).length;
-  const words = timed && timed < song.lines.length ? ` Word timing on ${timed} of them.` : "";
+  // Blank lines between verses have no words to time.
+  const sung = song.lines.filter((line) => line.original.trim()).length;
+  const words = timed && timed < sung ? ` Word timing on ${timed} of ${sung} sung lines.` : "";
   const lang = song.translation_language ? `${langName(song.translation_language)} translation` : "a translation";
   return `${count}, ${translated ? `with ${lang}` : "no translation"}.${words}`;
 }
 
-/** Lists the lyric sources that have this song. */
+/** Lists the best match, then each lyric source that has this song. */
 function SourceList({
   song,
+  best,
   picked,
   onPick,
 }: {
-  song: { title: string; artist: string; duration_secs: number | null };
+  song: Asked;
+  best: Song | null;
   picked: string | null;
   onPick: (source: string) => void;
 }) {
@@ -56,9 +67,8 @@ function SourceList({
       if (!stop.signal.aborted) setRows("failed");
     });
     return () => stop.abort();
-  }, [song.title, song.artist, song.duration_secs, attempt]);
+  }, [song.title, song.artist, song.album, song.duration_secs, attempt]);
 
-  if (rows === "loading") return <p className="note">Checking each source for this song</p>;
   if (rows === "failed") {
     return (
       <p className="note">
@@ -69,10 +79,15 @@ function SourceList({
       </p>
     );
   }
-  const found = rows.filter((row) => row.available);
-  if (!found.length) return <p className="note">No source has lyrics for this song. Check the title and artist.</p>;
+  const found = rows === "loading" ? [] : rows.filter((row) => row.available);
+  if (rows !== "loading" && !found.length && !best) return <p className="note">No source has lyrics for this song. Check the title and artist.</p>;
   return (
     <div className="sources" role="radiogroup" aria-label="Lyric source">
+      <label className="source">
+        <input type="radio" name="source" checked={picked === BEST} onChange={() => onPick(BEST)} />
+        <span>Best match</span>
+        <span className="note">{best ? `${sourceName(best)}, ${timingName(best).toLowerCase()}` : "Prefers word timing"}</span>
+      </label>
       {found.map((row) => (
         <label key={row.source} className="source">
           <input type="radio" name="source" checked={picked === row.source} onChange={() => onPick(row.source)} />
@@ -80,39 +95,52 @@ function SourceList({
           <span className="note">{timingName(row)}</span>
         </label>
       ))}
+      {rows === "loading" && <p className="note">Checking each source for this song</p>}
     </div>
   );
 }
 
-function usePayload(song: { title: string; artist: string; duration_secs: number | null } | null) {
+const sourceName = (song: Song) => SOURCE_NAMES[song.source] ?? song.source;
+
+/** Loads the best match for a song as soon as there is one, then whichever source is picked. */
+function usePayload(song: Asked | null) {
   const [source, setSource] = useState<string | null>(null);
   const [payload, setPayload] = useState<Song | null>(null);
+  const [best, setBest] = useState<Song | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const latest = useRef(0);
+  const request = useRef<AbortController | null>(null);
   function pick(next: string) {
     if (!song) return;
-    const turn = (latest.current += 1);
+    request.current?.abort();
+    const { signal } = (request.current = new AbortController());
     setSource(next);
     setPayload(null);
     setError(null);
-    api<Song>("/api/lyrics", { ...about(song), source: next }).then(
+    api<Song>("/api/lyrics", { ...about(song), source: next }, signal).then(
       (found) => {
-        if (turn !== latest.current) return;
-        if (found.lines.length) setPayload(found);
-        else setError("This source returned no lyric lines. Choose another one.");
+        if (signal.aborted) return;
+        if (!found.lines.length) {
+          setError("This source returned no lyric lines. Choose another one.");
+          return;
+        }
+        setPayload(found);
+        if (next === BEST) setBest(found);
       },
       () => {
-        if (turn === latest.current) setError("The lyrics could not be loaded from this source. Choose another one.");
+        if (signal.aborted) return;
+        setError(next === BEST ? "No best match could be loaded. Choose a source, or check the title and artist." : "The lyrics could not be loaded from this source. Choose another one.");
       },
     );
   }
-  function clear() {
-    latest.current += 1;
+  useEffect(() => {
     setSource(null);
     setPayload(null);
+    setBest(null);
     setError(null);
-  }
-  return { source, payload, error, pick, clear };
+    if (song?.title) pick(BEST);
+    return () => request.current?.abort();
+  }, [song]);
+  return { source, payload, best, error, pick };
 }
 
 function Preview({ song }: { song: Song }) {
@@ -159,7 +187,7 @@ export function AddSongDialog({
   const [chosen, setChosen] = useState<TrackHit | null>(() => (start ? fromNow(start) : null));
   const field = useRef<HTMLInputElement | null>(null);
   const turn = useRef(0);
-  const { source, payload, error, pick, clear } = usePayload(chosen);
+  const { source, payload, best, error, pick } = usePayload(chosen);
   const [note, setNote] = useState<string | null>(null);
 
   async function search(text: string) {
@@ -167,7 +195,7 @@ export function AddSongDialog({
     const mine = (turn.current += 1);
     setState("loading");
     setNote(null);
-    choose(null);
+    setChosen(null);
     try {
       const found = await api<TrackHit[]>("/api/search", { q: text.trim() });
       if (mine !== turn.current) return;
@@ -176,11 +204,6 @@ export function AddSongDialog({
     } catch {
       if (mine === turn.current) setState("failed");
     }
-  }
-
-  function choose(hit: TrackHit | null) {
-    clear();
-    setChosen(hit);
   }
 
   async function fromSpotify() {
@@ -193,7 +216,7 @@ export function AddSongDialog({
       }
       setQuery(`${now.title} ${now.artist}`);
       setHits(null);
-      choose(fromNow(now));
+      setChosen(fromNow(now));
     } catch {
       setNote("Verse could not read Spotify. Check that the Verse server is running.");
     }
@@ -246,7 +269,7 @@ export function AddSongDialog({
         <ul className="hits">
           {list.map((hit) => (
             <li key={`${hit.source}.${hit.id}`}>
-              <button type="button" className="hit" aria-expanded={hit === chosen} onClick={() => choose(hit === chosen ? null : hit)}>
+              <button type="button" className="hit" aria-expanded={hit === chosen} onClick={() => setChosen(hit === chosen ? null : hit)}>
                 <span>
                   <span className="hit-title as-is">{hit.title}</span>
                   <span className="note as-is">{[hit.artist, hit.album !== hit.title && hit.album].filter(Boolean).join(", ")}</span>
@@ -257,7 +280,7 @@ export function AddSongDialog({
               </button>
               {hit === chosen && (
                 <div className="hit-more">
-                  <SourceList song={hit} picked={source} onPick={pick} />
+                  <SourceList song={hit} best={best} picked={source} onPick={pick} />
                   {source && !payload && !error && <p className="note">Loading lyrics</p>}
                   {error && <p className="note">{error}</p>}
                   {payload && <Preview song={payload} />}
@@ -282,13 +305,14 @@ export function SourceDialog({
   onClose: () => void;
   onApply: (change: (doc: SongDoc) => SongDoc, message: string) => void;
 }) {
-  const [asked, setAsked] = useState({ title: doc.title, artist: doc.artist, duration_secs: doc.duration_secs });
+  const [asked, setAsked] = useState({ title: doc.title, artist: doc.artist, album: doc.album, duration_secs: doc.duration_secs });
   const [title, setTitle] = useState(doc.title);
   const [artist, setArtist] = useState(doc.artist);
-  const { source, payload, error, pick, clear } = usePayload(asked);
+  const { source, payload, best, error, pick } = usePayload(asked);
   const empty = doc.columns[0].lines.every(isBlank);
   const translated = payload?.lines.some((line) => line.translation);
-  const name = source ? (SOURCE_NAMES[source] ?? source) : "";
+  // Verse answers from another source when the picked one fails, so the reply names it.
+  const name = payload ? sourceName(payload) : "";
   const apply = (change: (doc: SongDoc) => SongDoc, message: string) => {
     onApply(change, message);
     onClose();
@@ -305,8 +329,7 @@ export function SourceDialog({
         className="search"
         onSubmit={(event) => {
           event.preventDefault();
-          clear();
-          setAsked({ title: title.trim(), artist: artist.trim(), duration_secs: doc.duration_secs });
+          setAsked({ title: title.trim(), artist: artist.trim(), album: doc.album, duration_secs: doc.duration_secs });
         }}
       >
         <TextField label="Title" value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -315,7 +338,7 @@ export function SourceDialog({
           Search
         </Button>
       </form>
-      {asked.title ? <SourceList song={asked} picked={source} onPick={pick} /> : <p className="note">Enter a title to search the sources.</p>}
+      {asked.title ? <SourceList song={asked} best={best} picked={source} onPick={pick} /> : <p className="note">Enter a title to search the sources.</p>}
       {source && !payload && !error && <p className="note">Loading lyrics</p>}
       {error && <p className="note">{error}</p>}
       {payload && (

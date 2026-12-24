@@ -6,7 +6,7 @@ import { coverProxy } from "../cover-theme";
 import type { AlbumHit, AlbumPage, ArtistPage, NowPlaying, Song, TrackHit } from "../types";
 import { songFromPayload } from "./align";
 import { newSong, type SongDoc } from "./doc";
-import { api, timingName } from "./Dialogs";
+import { about, api, timingName } from "./Dialogs";
 import { albumOfPage, albumsOf, findSong, plain, rankAlbums } from "./find";
 import { asIs, clock, Sentence } from "./ui";
 
@@ -156,7 +156,7 @@ export function AlbumDialog({
           const track = tracks[i];
           mark(i, { state: "loading" });
           try {
-            const song = await api<Song>("/api/lyrics", { title: track.title, artist: track.artist || album!.artist, duration: track.duration_secs }, signal);
+            const song = await api<Song>("/api/lyrics", about({ ...track, artist: track.artist || album!.artist, album: track.album || name }), signal);
             if (signal.aborted) return;
             if (!song.lines.length) throw new Error("no lyrics");
             save(i, songFromPayload(song), `${timingName(song)}${song.lines.some((line) => line.translation) ? ", translated" : ""}`);

@@ -251,3 +251,16 @@ test("the sidebar knows a song's timing and translations", () => {
   same([d.timingOf(lines), d.translatedInto(lines)], ["line", []]);
   same(d.timingOf({ ...lines, rows: lines.rows.map(() => ({ time_ms: null })) }), "none");
 });
+
+test("blank lines are deleted, except where a translation has text", () => {
+  const doc = d.newSong({
+    rows: [{ time_ms: 0 }, { time_ms: 1000 }, { time_ms: 5000 }, { time_ms: null }, { time_ms: 9000, words: [w(9000, 500, "b")] }, { time_ms: 9900 }],
+    columns: [d.newColumn("en", ["", "a", " ", "", "b", ""]), d.newColumn("fr", ["", "A", "", "note", "B", ""])],
+  });
+  const next = d.deleteBlankRows(doc);
+  same(next.columns.map((column) => column.lines), [["a", "", "b"], ["A", "note", "B"]]);
+  same(next.rows, [{ time_ms: 1000, end_ms: 5000 }, { time_ms: null }, { time_ms: 9000, words: [w(9000, 500, "b")] }]);
+  same(d.deleteBlankRows(next), next);
+  const empty = d.newSong({});
+  ok(d.deleteBlankRows(empty) === empty);
+});

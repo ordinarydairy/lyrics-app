@@ -5,6 +5,7 @@ import { formatClock } from "../saved-io";
 import { matchLines, putMatch } from "./align";
 import { ColumnEditor, type ColumnHandle, type LineCommand } from "./ColumnEditor";
 import {
+  deleteBlankRows,
   deleteRow,
   detectLang,
   gapsIn,
@@ -130,9 +131,21 @@ export function Sheet(props: Props) {
     }
   }
 
+  function removeBlank() {
+    const next = deleteBlankRows(doc);
+    const count = doc.rows.length - next.rows.length;
+    if (!count) return;
+    // Keeps the cursor on the line it was on.
+    const above = doc.rows.slice(0, row).filter((_, i) => doc.columns.every((item) => isBlank(item.lines[i]))).length;
+    pending.current = { column: column.id, row: Math.min(row - above, next.rows.length - 1), where: "end" };
+    edit(deleteBlankRows);
+    notify(`Deleted ${count} blank ${count === 1 ? "line" : "lines"}.`, { label: "Undo", run: onUndo });
+  }
+
   const lineMenu: MenuItem[] = [
     { label: "Insert line below in every column", hint: keys("Mod+Enter"), onSelect: () => command("insert") },
     { label: "Delete line from every column", hint: keys("Mod+Shift+K"), onSelect: () => command("remove") },
+    { label: "Delete all blank lines", disabled: deleteBlankRows(doc) === doc, onSelect: removeBlank },
     { label: "Push translation down to next gap", hint: keys("Mod+Alt+Down"), disabled: isOriginal, divider: true, onSelect: () => command("pushDown") },
     { label: "Pull translation up into gap", hint: keys("Mod+Alt+Up"), disabled: isOriginal, onSelect: () => command("pullUp") },
     { label: "Swap with line above", hint: keys("Alt+Up"), disabled: isOriginal, onSelect: () => command("swapUp") },

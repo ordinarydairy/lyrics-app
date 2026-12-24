@@ -352,6 +352,19 @@ export function deleteRow(doc: SongDoc, index: number): SongDoc {
   });
 }
 
+/** Deletes the rows with no text in any column. A timed blank row marks where the line before it ends, so that line keeps the time. */
+export function deleteBlankRows(doc: SongDoc): SongDoc {
+  const blank = doc.rows.map((_, i) => doc.columns.every((column) => isBlank(column.lines[i])));
+  if (!blank.includes(true) || !blank.includes(false)) return doc;
+  const rows = doc.rows.map((row, i) => {
+    const next = doc.rows[i + 1]?.time_ms;
+    if (blank[i] || !blank[i + 1] || next == null || row.time_ms == null || next < row.time_ms || row.end_ms != null || row.words?.length) return row;
+    return clean({ ...row, end_ms: next });
+  });
+  const keep = <T,>(list: T[]) => list.filter((_, i) => !blank[i]);
+  return tidy({ ...doc, rows: keep(rows), columns: doc.columns.map((column) => ({ ...column, lines: keep(column.lines) })) });
+}
+
 /** Moves this line and the block under it down one, filling the next gap instead of moving everything. */
 export function pushDown(doc: SongDoc, id: string, index: number): SongDoc {
   const column = doc.columns.find((item) => item.id === id);

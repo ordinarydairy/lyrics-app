@@ -44,7 +44,8 @@ Gringoire is a desktop editor for song translations. It is a second page in the 
 - Each language is one textbox, and line 12 of every textbox sits on the same row
 - The original owns the rows. Splitting or joining its lines carries timing and translations along; editing a translation moves only that translation
 - **Match lines** lines a pasted translation up with the original, using Gemini or, without a key, line length and order. Lines it could not place go to the bottom
-- **Lyrics and timing** (the link under the original's language) fetches lyrics, line and word times, or another translation. Text edits stay when only timing is updated
+- **Delete all blank lines** (in the **Line** menu) removes every row with no text in any language. Line times stay, and a line that ended at a timed blank keeps its end
+- **Lyrics and timing** (the link under the original's language) fetches lyrics, line and word times, or another translation. It opens on the best match, which compares every source the way Verse does and prefers word timing; you can pick one source instead. Text edits stay when only timing is updated
 - Songs and folders are stored in this browser (IndexedDB). Export all songs as `.json` to back them up
 - The icon beside a song title shows word timing (yellow, broken lines), line timing (gray, whole lines) or no timing (faint, no dots). The badges after it are the languages it is translated into
 - **Add album** finds an album, lists its songs and fetches lyrics for the ones you select
