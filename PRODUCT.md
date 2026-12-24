@@ -8,7 +8,7 @@ ios
 
 ## Stack
 
-delegated: Rust lyric engine and local server, with an iPhone-first web UI that can run on this Mac. Full Xcode is not installed here, so a native binary cannot be launched yet. An iOS wrapper layout is included for later.
+delegated: one Rust lyric engine (`crates/verse-core`) with two apps on it. The Mac version is a local server with an iPhone-first web UI. The iPhone version is a native SwiftUI app that runs without the Mac.
 
 ## Users
 
@@ -55,7 +55,9 @@ Used while a song plays in Spotify. On this Mac, Verse connects to the local Spo
 - Lyrics and translations belong to their rights holders. The app looks them up for personal viewing and does not ship copyrighted lyrics in the repo.
 - Sample songs remain original text written for this app.
 - On this Mac, playback control talks to Spotify through the local app: play, pause, seek, previous, next, and the current playhead. Album art comes from Spotify.
-- Open: native iPhone Spotify connection, App Store packaging, account sync.
+- On iPhone, playback control uses Spotify's Web API. The listener registers their own Spotify app once and signs in on Spotify's page; the sign-in stays in the phone's keychain.
+- On iPhone, a song can be found by name and read without Spotify. There is no visualizer.
+- Open: App Store packaging, account sync.
 
 ## Brand Commitments
 

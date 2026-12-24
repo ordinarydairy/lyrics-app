@@ -6,7 +6,7 @@ const OVERRIDE_PREFIX = "verse.savedOverride.";
 const LRC_LINE = /^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
 const LRC_META = /^\[(ti|ar|al|by|offset|re|ve|length):/i;
 const CREDIT_LINE =
-  /^(?:作词|作曲|编曲|制作人?|监制|混音|录音|出品|翻译|譯者|訳詞|lyrics?|composed(?: by)?|arranged(?: by)?|translated by|translation by|translator|written by|produced by)\b/i;
+  /^(?:作词|作曲|编曲|制作人?|监制|混音|录音|出品|翻译|譯者|訳詞|lyrics?|composed(?: by)?|arranged(?: by)?|translated by|translation by|translator|written by|produced by)(?!\w)/i;
 const COPYRIGHT_LINE = /著作权|著作權|copyright|all rights reserved|lyrics provided/i;
 const SECTION_LINE = /^\[?(?:verse|chorus|bridge|intro|outro|hook|refrain|pre-?chorus|间奏|間奏|副歌)(?:\s*\d+)?\]?$/i;
 const NOTE_LINE = /^(?:※|\*|注[:：]|note[:：]|tl[:：]|translation[:：])/i;

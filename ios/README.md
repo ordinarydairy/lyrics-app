@@ -1,33 +1,54 @@
 # Verse for iPhone
 
-`Verse/VerseApp.swift` is a small wrapper that opens the Verse server at `127.0.0.1:8787`. It works in the Simulator while `cargo run` is running on the same Mac. On a real iPhone that address is the phone itself, so nothing loads yet.
+A native app: SwiftUI screens, with the Rust lyric engine from `crates/verse-core` built in. It searches the lyric libraries and talks to Spotify from the phone, so it needs neither a Mac nor the web app.
 
-## Try the wrapper
+## Build it
 
-1. Create an iOS App target named Verse in Xcode.
-2. Replace the generated app entry with `Verse/VerseApp.swift`.
-3. Start the server from the project folder: `cargo run`.
-4. Run the target in the Simulator.
+You need a Mac with Xcode 16 or later and [Rust](https://rustup.rs).
 
-## Plan for a real app
+1. Open `ios/Verse.xcodeproj`.
+2. Select the Verse target, then **Signing & Capabilities**, and choose your team. If Xcode says the bundle identifier is taken, change `com.ordinarydairy.verse` to one of your own.
+3. Pick your iPhone or a simulator and press Run.
 
-The first goal is an app for personal use and a few friends, without a Mac running.
+The first build takes a few minutes, because `build-engine.sh` compiles the engine. It also adds the Rust target for iPhone if it is missing.
 
-1. **Separate the engine from the Mac.** `src/spotify.rs` (AppleScript) and `src/spectrum.rs` (a macOS audio tap) only work on a Mac. Everything else in `src/` is lyric search, matching and parsing. Move that into a library that both the Mac server and the iPhone app use, and keep the Mac version working.
-2. **Put it in the app.** Build the engine for iOS, and bundle the built `web/dist` so the screens load from the phone.
-3. **Follow Spotify on the phone.** Use Spotify's iOS SDK for the current song, play, pause, skip and seek. It should answer the same `/api/now` calls the screens already make.
-4. **Add iPhone features.** An app icon, sharing and opening lyric files, and a way to bring saved songs over. The JSON export from Saved translations already holds them.
+With a free Apple ID, the app stops opening after 7 days and has to be installed again. The paid developer program removes that and adds TestFlight.
 
-The background visualizer needs the Mac audio tap, so leave it out at first. Gringoire stays on the Mac.
+## Connect Spotify
 
-## What you need
+In Verse, open **Settings**, then **Spotify**. The page walks through it once:
 
-- Full Xcode, signed in with an Apple ID. With a free account, an app on a phone expires after 7 days. The paid program removes that and adds TestFlight.
-- An app registered at developer.spotify.com. As of December 2026, its development mode needs Spotify Premium and allows up to five users.
-- A real iPhone with Spotify installed. Spotify cannot be installed in the Simulator.
+1. Create an app in the [Spotify dashboard](https://developer.spotify.com/dashboard) and choose Web API.
+2. Add `verse-lyrics://callback` as its Redirect URI.
+3. Paste its Client ID into Verse and press **Connect Spotify**.
+
+As of December 2026, a hobby app needs Spotify Premium and allows up to five users, each added by hand in the dashboard. Spotify allows an app's own address as a Redirect URI, but some people report the dashboard refusing one as insecure for new apps. If that happens, the app needs an `https` address that it owns (a universal link).
+
+Spotify cannot be installed in the Simulator, but the Simulator can follow Spotify playing on another device. Without Spotify, **Find a song** and saved songs still work.
+
+## Bring saved songs over
+
+In the web app, open Saved translations, press Select, and save as JSON. Send the file to the phone and open it with Verse, or use the upload button in the app's Saved translations.
+
+## What is different from the web app
+
+- There is no background visualizer. It listens to the Mac's sound, which iOS does not allow.
+- Gringoire stays on the Mac.
+- A song can be found by name and read without Spotify.
+- The menus use iOS lists and sheets.
+
+## Where things are
+
+| Folder | Contents |
+| --- | --- |
+| `Verse/Core` | Songs, saved translations, files, paste matching, Spotify and the player. No screens |
+| `Verse/Screens` | The SwiftUI screens |
+| `Verse/VerseEngine.h` | How Swift calls the Rust engine |
+| `Checks` | Checks for `Core` |
+
+`ios/check.sh` runs the checks on a Mac without Xcode. It puts about 3,000 random songs, pastes and files through both the web app's code and the Swift code and compares the results, then plays through the app with a pretend Spotify.
 
 ## Before the App Store
 
 - Lyrics come from public libraries without a license. App Review can ask for proof of the right to use them.
-- Spotify's five-user limit applies until it grants wider access. Apple Music support would be another route.
-- Apps that only wrap a website are often rejected, so the iPhone features matter.
+- Spotify's five-user limit applies until it grants wider access, which it gives to registered businesses.

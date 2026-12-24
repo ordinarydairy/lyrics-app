@@ -1,10 +1,3 @@
-mod align;
-mod catalog;
-mod lrc;
-mod lyric_match;
-mod qrc;
-mod sample;
-mod sources;
 mod spectrum;
 mod spotify;
 
@@ -15,52 +8,19 @@ use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{get, post};
 use axum::Router;
 use serde::Deserialize;
-use sources::{Client, LyricsPayload, TrackHit};
 use std::net::SocketAddr;
 use std::path::Path;
 use std::sync::Arc;
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
+use verse_core::api::{self, AlbumQuery, ArtistQuery, Failure, LyricsQuery, SearchQuery};
+use verse_core::sources::{Client, LyricsPayload, SourceTiming, TrackHit};
+use verse_core::{align, catalog, sample};
 
 #[derive(Clone)]
 struct AppState {
     client: Client,
     spectrum: spectrum::SpectrumHub,
-}
-
-#[derive(Deserialize)]
-struct SearchQuery {
-    q: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct LyricsQuery {
-    source: Option<String>,
-    id: Option<String>,
-    title: Option<String>,
-    artist: Option<String>,
-    album: Option<String>,
-    album_id: Option<String>,
-    artist_id: Option<String>,
-    duration: Option<f64>,
-    lang: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct AlbumQuery {
-    source: Option<String>,
-    id: Option<String>,
-    title: Option<String>,
-    artist: Option<String>,
-    album_id: Option<String>,
-    artist_id: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct ArtistQuery {
-    source: Option<String>,
-    id: Option<String>,
-    name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -127,135 +87,39 @@ async fn search(
     State(state): State<Arc<AppState>>,
     Query(q): Query<SearchQuery>,
 ) -> Result<Json<Vec<TrackHit>>, AppError> {
-    let query = q.q.unwrap_or_default();
-    state
-        .client
-        .search(&query)
-        .await
-        .map(Json)
-        .map_err(|err| AppError::from_err(err, "Search failed. Check the connection and try again."))
+    Ok(Json(api::search(&state.client, q).await?))
 }
 
 async fn lyrics(
     State(state): State<Arc<AppState>>,
     Query(q): Query<LyricsQuery>,
 ) -> Result<Json<LyricsPayload>, AppError> {
-    if let (Some(source), Some(id)) = (q.source.clone(), q.id.clone()) {
-        if source == "sample" {
-            if let Some(song) = sample::samples().into_iter().find(|s| s.id == id) {
-                return Ok(Json(LyricsPayload {
-                    id: song.id.into(),
-                    source: "sample".into(),
-                    title: song.title.into(),
-                    artist: song.artist.into(),
-                    album: song.album.into(),
-                    duration_secs: Some(song.duration_secs as f64),
-                    cover_url: Some(song.cover_url.into()),
-                    preview_url: Some(song.preview_url.into()),
-                    translator: Some(song.translator.into()),
-                    translation_language: Some(song.translation_language.into()),
-                    translation_kind: "human".into(),
-                    synced: true,
-                    word_synced: song.lines.iter().any(|line| !line.words.is_empty()),
-                    lines: song.lines,
-                    sample: true,
-                    album_id: Some(sample::album_id_for(song.album).into()),
-                    artist_id: Some(sample::artist_id_for(song.artist).into()),
-                }));
-            }
-        }
-        let hit = TrackHit {
-            id,
-            source,
-            title: q.title.unwrap_or_default(),
-            artist: q.artist.unwrap_or_default(),
-            album: q.album.unwrap_or_default(),
-            duration_secs: q.duration,
-            cover_url: None,
-            preview_url: None,
-            has_translation: false,
-            album_id: q.album_id,
-            artist_id: q.artist_id,
-        };
-        let mut payload = state.client.lyrics_for_hit(&hit).await?;
-        if payload.duration_secs.is_none() {
-            payload.duration_secs = q.duration;
-        }
-        state.client.fill_track_identity(&mut payload).await;
-        state.client.fill_catalog_ids(&mut payload).await;
-        attach_media(&state.client, &mut payload).await;
-        return Ok(Json(payload));
-    }
-    let title = q.title.unwrap_or_default();
-    let artist = q.artist.unwrap_or_default();
-    let preferred = q.source.as_deref().filter(|source| *source != "auto" && !source.is_empty());
-    let mut payload = state
-        .client
-        .resolve_title_artist_from(
-            &title,
-            &artist,
-            q.album.as_deref().unwrap_or(""),
-            q.duration,
-            preferred,
-            q.lang.as_deref(),
-        )
-        .await?;
-    state.client.fill_catalog_ids(&mut payload).await;
-    attach_media(&state.client, &mut payload).await;
-    Ok(Json(payload))
+    Ok(Json(api::lyrics(&state.client, q).await?))
 }
 
 async fn album(
     State(state): State<Arc<AppState>>,
     Query(q): Query<AlbumQuery>,
 ) -> Result<Json<catalog::AlbumPage>, AppError> {
-    Ok(Json(
-        catalog::album_page(
-            &state.client,
-            q.source.as_deref().unwrap_or(""),
-            q.id.as_deref().or(q.album_id.as_deref()).unwrap_or(""),
-            q.title.as_deref().unwrap_or(""),
-            q.artist.as_deref().unwrap_or(""),
-            q.artist_id.as_deref().unwrap_or(""),
-        )
-        .await?,
-    ))
+    Ok(Json(api::album(&state.client, q).await?))
 }
 
 async fn artist(
     State(state): State<Arc<AppState>>,
     Query(q): Query<ArtistQuery>,
 ) -> Result<Json<catalog::ArtistPage>, AppError> {
-    Ok(Json(
-        catalog::artist_page(
-            &state.client,
-            q.source.as_deref().unwrap_or(""),
-            q.id.as_deref().unwrap_or(""),
-            q.name.as_deref().unwrap_or(""),
-        )
-        .await?,
-    ))
+    Ok(Json(api::artist(&state.client, q).await?))
 }
 
 async fn lyric_sources(
     State(state): State<Arc<AppState>>,
     Query(q): Query<LyricsQuery>,
-) -> Json<Vec<sources::SourceTiming>> {
-    let title = q.title.unwrap_or_default();
-    let artist = q.artist.unwrap_or_default();
-    Json(
-        state
-            .client
-            .source_timings(&title, &artist, q.album.as_deref().unwrap_or(""), q.duration)
-            .await,
-    )
+) -> Json<Vec<SourceTiming>> {
+    Json(api::lyric_sources(&state.client, q).await)
 }
 
 async fn align_lyrics(JsonBody(body): JsonBody<align::AlignRequest>) -> Result<Json<align::AlignResponse>, AppError> {
-    align::align_with_gemini(&body)
-        .await
-        .map(Json)
-        .map_err(|err| AppError::from_err(err, "Pasted lines could not be matched."))
+    Ok(Json(api::align_lyrics(body).await?))
 }
 
 #[derive(Deserialize)]
@@ -372,20 +236,6 @@ async fn now_open() -> Result<Json<spotify::NowPlaying>, AppError> {
     Ok(Json(spotify::now_playing().await))
 }
 
-async fn attach_media(client: &Client, payload: &mut LyricsPayload) {
-    if payload.cover_url.is_some() && payload.preview_url.is_some() {
-        return;
-    }
-    if let Ok((cover, preview)) = client.media_for(&payload.title, &payload.artist).await {
-        if payload.cover_url.is_none() {
-            payload.cover_url = cover;
-        }
-        if payload.preview_url.is_none() {
-            payload.preview_url = preview;
-        }
-    }
-}
-
 struct AppError {
     err: anyhow::Error,
     message: &'static str,
@@ -400,11 +250,11 @@ impl AppError {
     }
 }
 
-impl<E: Into<anyhow::Error>> From<E> for AppError {
-    fn from(err: E) -> Self {
+impl From<Failure> for AppError {
+    fn from(failure: Failure) -> Self {
         Self {
-            err: err.into(),
-            message: "Lyrics could not be loaded. Try the search again.",
+            err: failure.err,
+            message: failure.message,
         }
     }
 }

@@ -1,0 +1,21 @@
+[package]
+name = "verse-core"
+version = "0.1.0"
+edition = "2021"
+description = "Lyric search, matching and parsing for Verse, used by the Mac server and the iPhone app"
+license = "MIT"
+
+[lib]
+# The server links the Rust library. The iPhone app links the static one.
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+regex = "1"
+urlencoding = "2"
+anyhow = "1"
+flate2 = "1"
+tracing = "0.1"

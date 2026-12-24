@@ -177,6 +177,13 @@ Buttons and search fields are pills. Tags are 5px rounded rectangles. The deskto
 - Album art comes from Spotify
 - The lyric source choice is remembered for each song
 
+### iPhone app
+- The lyrics screen follows this document: same colors, type sizes, word easing and player card. Text colors are checked against the cover for contrast
+- Menus are iOS lists in sheets, set in the system font. The picked row keeps the leaf wash and tick. Lyrics options opens at half height so the lyrics stay in view
+- The top bar adds Find a song. Share sits in Lyrics options
+- After the listener scrolls away, a pill offers the way back to the current line
+- Fields in the editor are pale instead of card-colored, so a long list stays light
+
 ## Do's and Don'ts
 
 ### Do:

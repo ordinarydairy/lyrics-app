@@ -1,0 +1,47 @@
+import SwiftUI
+
+struct RootView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        @Bindable var app = app
+        @Bindable var store = app.store
+        Group {
+            if app.prefs.onboarded { LyricsScreen() } else { Onboarding() }
+        }
+        .preferredColorScheme(app.prefs.onboarded ? app.scheme : .light)
+        .sheet(item: $app.sheet) { sheet in
+            switch sheet {
+            case .settings: MenuSheet { SettingsMenu() }
+            case .options:
+                // Half the screen leaves the lyrics in view while their timing is adjusted.
+                MenuSheet { OptionsMenu() }
+                    .presentationDetents([.medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            case .search: MenuSheet { SearchPage() }
+            case .saved: MenuSheet { SavedLyricsPage() }
+            case .spotify: MenuSheet { SpotifyPage() }
+            }
+        }
+        .alert("Verse", isPresented: Binding { app.notice != nil } set: { if !$0 { app.notice = nil } }) {
+            Button("OK") {}
+        } message: { Text(app.notice ?? "") }
+        .alert("This phone is out of room", isPresented: $store.writeFailed) {
+            Button("OK") {}
+        } message: { Text("The last change to a translation could not be saved. Free some storage and make it again.") }
+        .onChange(of: phase, initial: true) { _, phase in
+            if phase != .active { app.player.writeTyped() }
+            // The song keeps playing in Spotify, so there is nothing to follow while Verse is out of sight.
+            if phase != .inactive { app.player.watch(phase == .active && app.prefs.onboarded) }
+        }
+        .onChange(of: app.prefs.onboarded) { app.player.watch(app.prefs.onboarded) }
+        .onChange(of: app.player.playing && phase == .active, initial: true) { _, on in Platform.keepAwake(on) }
+        .onOpenURL { url in
+            guard url.isFileURL else { return }
+            Task {
+                do { app.notice = try await app.upload([url]) } catch { app.notice = error.localizedDescription }
+            }
+        }
+    }
+}

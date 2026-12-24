@@ -74,4 +74,4 @@ The code is in `web/src/gringoire`. Run its tests with `cd web && npm run test:g
 
 ## iOS
 
-See `ios/README.md`. Full Xcode is required to compile the wrapper.
+The iPhone app is native and runs without the Mac. See `ios/README.md` to build it with Xcode.
